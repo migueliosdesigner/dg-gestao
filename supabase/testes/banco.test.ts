@@ -138,8 +138,9 @@ describe("aplicar_reajuste", () => {
       expect(prod!.preco).toBe(5590);
       const [h] = await q("select motivo, evento_recalculo_id from historico_precos where valor_novo_centavos = 5590");
       expect(h).toEqual({ motivo: "reajuste aprovado", evento_recalculo_id: ev!.id });
-      const [e] = await q<{ aprovados: string[] }>("select aprovados from eventos_recalculo where id = $1", [ev!.id]);
+      const [e] = await q<{ aprovados: string[]; revisado: boolean }>("select aprovados, revisado_em is not null as revisado from eventos_recalculo where id = $1", [ev!.id]);
       expect(e!.aprovados).toEqual([p!.id]);
+      expect(e!.revisado).toBe(true); // sai da lista de pendentes
     });
   });
 
