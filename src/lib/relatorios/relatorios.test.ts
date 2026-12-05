@@ -237,3 +237,69 @@ describe("alertas por data", () => {
     expect(tarefasAtrasadas(t, "2026-12-05").map((x) => x.id)).toEqual(["a", "d"]);
   });
 });
+
+describe("painel do mês", () => {
+  it("junta vendas, DRE, meta, alertas e peças paradas", async () => {
+    const { montarPainel, inicioDosDadosDoPainel } = await import("./painel");
+    expect(inicioDosDadosDoPainel("2026-12", "2026-12-05")).toBe("2026-07-01");
+    expect(inicioDosDadosDoPainel("2027-12", "2027-01-15")).toBe("2026-10-18");
+    const novembro: PedidoAnalise = { ...p3, id: "p4", data: "2026-11-10T15:00:00Z", itens: [{ ...itemA, quantidade: 2 }] };
+    const produto = { sku: "", categoria: null, ativo: true, precoCentavos: 10000 };
+    const painel = montarPainel({
+      hoje: "2026-12-05",
+      mes: "2026-12",
+      pedidos: [...pedidos, novembro],
+      produtos: [
+        { ...produto, id: "A", nome: "Blusa", custoCentavos: 4000, saldo: 5, status: "acima_margem" },
+        { ...produto, id: "B", nome: "Saia", custoCentavos: 2000, saldo: 2, status: "prejuizo" },
+        { ...produto, id: "C", nome: "Casaco", custoCentavos: 9000, saldo: 1, status: "abaixo_margem" },
+        { ...produto, id: "D", nome: "Inativo", custoCentavos: 1000, saldo: 0, status: "prejuizo", ativo: false },
+      ],
+      variantes: [
+        { produto_id: "A", saldo: 5, estoque_minimo: 2, ativo: true },
+        { produto_id: "B", saldo: 2, estoque_minimo: 2, ativo: true },
+        { produto_id: "C", saldo: 1, estoque_minimo: 0, ativo: true },
+        { produto_id: "C", saldo: 0, estoque_minimo: 0, ativo: true },
+        { produto_id: "D", saldo: 0, estoque_minimo: 3, ativo: true },
+      ],
+      movimentos: [{ produto_id: "C", quantidade: 1, dia: "2026-08-01" }],
+      ultimaVenda: { A: "2026-12-02", B: "2026-12-01" },
+      despesas,
+      metas: [{ mes: "2026-12", faturamentoCentavos: 600000 }],
+      nomes: { formas: { pix: "Pix" }, canais: {} },
+      clientes: [{ id: "c", nome: "Bia", data_nascimento: "1990-12-08", ativo: true }],
+      tarefas: [{ id: "t", titulo: "Repor", status: "a_fazer", inicio: "2026-12-03T12:00:00Z", fim: null }],
+      reajustesPendentes: 2,
+    });
+    expect(painel.atual).toMatchObject({ receita: 32600, pedidos: 2 });
+    // Novembro: 2 × 100,00 sem taxas → receita 20.000.
+    expect(painel.anterior.receita).toBe(20000);
+    expect(painel.variacaoReceita).toBeCloseTo(32600 / 20000 - 1, 12);
+    expect(painel.dre.resultado).toBe(16064 - 195200);
+    expect(painel.fonteMC).toBe("mes");
+    expect(painel.progresso.metaCentavos).toBe(600000);
+    expect(painel.progresso.pontoEquilibrioCentavos).toBe(Math.round(195200 / (16064 / 32600)));
+    expect(painel.dias).toHaveLength(5);
+    expect(painel.porForma.map((g) => [g.nome, g.receita])).toEqual([["Pix", 22600], ["Forma removida", 10000]]);
+    expect(painel.porCanal.map((g) => g.nome)).toEqual(["Sem canal"]);
+    expect(painel.meses.map((m) => m.mes)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+    expect(painel.meses[4]).toEqual({ mes: "2026-11", receita: 20000, resultado: 12000 - 160000 - 25200 });
+    expect(painel.maisVendidos.map((g) => g.chave)).toEqual(["A", "B"]);
+    expect(painel.paradas.map((g) => [g.id, g.diasParado, g.valorParadoCentavos])).toEqual([["C", 126, 9000]]);
+    expect(painel.alertas).toMatchObject({ variantesRepor: 1, variantesSemEstoque: 1, reajustesPendentes: 2, prejuizo: 1, abaixoMargem: 1, semPreco: 0 });
+    expect(painel.alertas.tarefasAtrasadas.map((t) => t.id)).toEqual(["t"]);
+    expect(painel.alertas.aniversariantes.map((a) => [a.nome, a.emDias])).toEqual([["Bia", 3]]);
+  });
+
+  it("sem vendas no mês usa a MC% dos 3 meses anteriores no ponto de equilíbrio", async () => {
+    const { montarPainel } = await import("./painel");
+    const p = montarPainel({
+      hoje: "2027-01-05", mes: "2027-01", pedidos, produtos: [], variantes: [], movimentos: [], ultimaVenda: {}, despesas: [], metas: [],
+      nomes: { formas: {}, canais: {} }, clientes: [], tarefas: [], reajustesPendentes: 0,
+    });
+    expect(p.atual.receita).toBe(0);
+    expect(p.fonteMC).toBe("tres_meses");
+    expect(p.mcUsada).toBeCloseTo(16064 / 32600, 12);
+    expect(p.variacaoReceita).toBe(-1);
+  });
+});

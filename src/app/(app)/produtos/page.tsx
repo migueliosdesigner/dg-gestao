@@ -18,7 +18,11 @@ import { TabelaProdutos } from "./tabela";
 
 export const metadata: Metadata = { title: "Produtos e precificação" };
 
-export default async function PaginaProdutos() {
+const STATUS_FILTRO = ["prejuizo", "abaixo_margem", "dentro_margem", "acima_margem", "dados_insuficientes", "problemas"] as const;
+
+export default async function PaginaProdutos({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const sp = await searchParams;
+  const statusInicial = STATUS_FILTRO.find((s) => s === sp.status) ?? "";
   const { supabase } = await obterSessao();
   let dados;
   try {
@@ -107,6 +111,7 @@ export default async function PaginaProdutos() {
       </div>
 
       <TabelaProdutos
+        statusInicial={statusInicial}
         produtos={produtos}
         entradas={loja.entradas}
         formas={formas}

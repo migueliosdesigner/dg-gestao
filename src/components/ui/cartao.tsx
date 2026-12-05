@@ -26,16 +26,21 @@ interface KpiProps {
   tipo?: "estimado" | "realizado";
   destaque?: "normal" | "alerta";
   ajuda?: string;
+  /** Botão "?" com o que é, como calcula e como melhorar. */
+  explicacao?: ReactNode;
 }
 
 /** Indicador no estilo dos painéis da DG: rótulo pequeno, número em serifada. */
-export function CartaoKpi({ rotulo, valor, detalhe, icone: Icone, tipo, destaque = "normal", ajuda }: KpiProps) {
+export function CartaoKpi({ rotulo, valor, detalhe, icone: Icone, tipo, destaque = "normal", ajuda, explicacao }: KpiProps) {
   return (
     <Cartao as="div" className="flex min-w-0 flex-col gap-1 p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-texto-suave" title={ajuda}>
-          {rotulo}
-        </p>
+        <div className="flex min-w-0 items-center gap-1">
+          <p className="text-xs font-medium text-texto-suave" title={ajuda}>
+            {rotulo}
+          </p>
+          {explicacao}
+        </div>
         <div className="flex items-center gap-1.5">
           {tipo && <Selo tipo={tipo} />}
           {Icone && <Icone size={15} strokeWidth={1.6} className="text-texto-suave" aria-hidden />}

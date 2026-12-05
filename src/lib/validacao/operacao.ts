@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { zBooleano, zIdOpcional, zTextoObrigatorio, zTextoOpcional } from "./campos";
+import { zBooleano, zIdOpcional, zInteiro, zMoeda, zTextoObrigatorio, zTextoOpcional } from "./campos";
 
 export const esquemaCliente = z.object({
   id: zIdOpcional,
@@ -132,3 +132,11 @@ export const esquemaVenda = z
     path: ["desconto_pedido_centavos"],
   });
 export type DadosVenda = z.output<typeof esquemaVenda>;
+
+/** Meta do mês: mês "AAAA-MM", faturamento em reais (obrigatório, > 0) e peças (opcional). */
+export const esquemaMeta = z.object({
+  mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido."),
+  faturamento_centavos: zMoeda({ obrigatorio: true, rotulo: "a meta de faturamento", permitirZero: false }),
+  pecas: zInteiro({ rotulo: "a meta de peças" }),
+  observacoes: zTextoOpcional(300),
+});

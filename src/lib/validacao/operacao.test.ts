@@ -39,3 +39,18 @@ describe("venda", () => {
     expect(esquemaVenda.safeParse({ itens: base.itens }).success).toBe(false);
   });
 });
+
+describe("esquemaMeta", () => {
+  it("converte reais e aceita peças vazias", async () => {
+    const { esquemaMeta } = await import("./operacao");
+    expect(esquemaMeta.parse({ mes: "2026-12", faturamento_centavos: "25.000,50", pecas: "", observacoes: " " })).toEqual({ mes: "2026-12", faturamento_centavos: 2500050, pecas: null, observacoes: null });
+    expect(esquemaMeta.parse({ mes: "2026-01", faturamento_centavos: "100", pecas: "120" }).pecas).toBe(120);
+  });
+
+  it("recusa mês inválido, meta zerada e peças negativas", async () => {
+    const { esquemaMeta } = await import("./operacao");
+    expect(esquemaMeta.safeParse({ mes: "2026-13", faturamento_centavos: "100" }).success).toBe(false);
+    expect(esquemaMeta.safeParse({ mes: "2026-12", faturamento_centavos: "0" }).success).toBe(false);
+    expect(esquemaMeta.safeParse({ mes: "2026-12", faturamento_centavos: "100", pecas: "-1" }).success).toBe(false);
+  });
+});

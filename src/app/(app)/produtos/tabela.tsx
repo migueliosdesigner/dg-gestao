@@ -30,6 +30,8 @@ interface Props {
   formas: (FormaPagamentoContexto & { id: string })[];
   categorias: { id: string; nome: string }[];
   fornecedores: { id: string; nome: string }[];
+  /** Filtro de status vindo do link (ex.: alerta do dashboard). */
+  statusInicial?: "" | StatusRentabilidade | "problemas";
 }
 
 function paraSimulador(p: ProdutoDaLista): ProdutoSimulado {
@@ -101,12 +103,12 @@ function PrecoEditavel({ linha, aoSalvar }: { linha: Linha; aoSalvar: (centavos:
   );
 }
 
-export function TabelaProdutos({ produtos, entradas, formas, categorias, fornecedores }: Props) {
+export function TabelaProdutos({ produtos, entradas, formas, categorias, fornecedores, statusInicial = "" }: Props) {
   const router = useRouter();
   const notificar = useNotificar();
   const [pendente, iniciar] = useTransition();
   const [busca, setBusca] = useState("");
-  const [status, setStatus] = useState<"" | StatusRentabilidade | "problemas">("");
+  const [status, setStatus] = useState<"" | StatusRentabilidade | "problemas">(statusInicial);
   const [categoria, setCategoria] = useState("");
   const [fornecedor, setFornecedor] = useState("");
   const [situacao, setSituacao] = useState<"ativos" | "inativos" | "todos">("ativos");
