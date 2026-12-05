@@ -428,6 +428,39 @@ export type Database = {
           },
         ]
       }
+      metas: {
+        Row: {
+          id: string
+          owner_id: string
+          mes: string
+          faturamento_centavos: number
+          pecas: number | null
+          observacoes: string | null
+          criado_em: string
+          atualizado_em: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          mes: string
+          faturamento_centavos: number
+          pecas?: number | null
+          observacoes?: string | null
+          criado_em?: string
+          atualizado_em?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          mes?: string
+          faturamento_centavos?: number
+          pecas?: number | null
+          observacoes?: string | null
+          criado_em?: string
+          atualizado_em?: string
+        }
+        Relationships: []
+      }
       movimentacoes_estoque: {
         Row: {
           id: string
