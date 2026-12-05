@@ -61,7 +61,7 @@ function Rodape({ email }: { email: string | null }) {
 function Marca() {
   return (
     <div className="flex flex-col items-center gap-1 pb-6 pt-2 text-center">
-      <Logo fundo="sobre-escuro" tamanho={60} />
+      <Logo tamanho={60} />
       <p className="text-sm text-sidebar-suave">Gestão da loja</p>
     </div>
   );
@@ -85,7 +85,7 @@ export function Sidebar({ email }: { email: string | null }) {
       {/* Celular: barra no topo + gaveta */}
       <header className="sticky top-0 z-30 flex items-center justify-between bg-sidebar px-4 py-3 lg:hidden">
         <Link href="/dashboard" className="flex items-center gap-2 text-sidebar-texto">
-          <Logo fundo="sobre-escuro" tamanho={36} />
+          <Logo tamanho={36} />
           <span className="font-serif text-lg">DG Gestão</span>
         </Link>
         <button
