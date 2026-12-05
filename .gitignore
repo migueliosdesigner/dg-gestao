@@ -15,3 +15,6 @@ Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
 *.pem
+
+# graphify (grafo local do código, regenerável)
+graphify-out/

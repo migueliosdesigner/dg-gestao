@@ -6,6 +6,7 @@ Sistema privado de gestão da loja de roupas **Dany Gontijo Concept** (revenda d
 1. Leia `docs/PROGRESSO.md` e `docs/ROADMAP.md` para saber em que fase estamos.
 2. Para cálculos, `docs/FORMULAS.md` é a fonte da verdade. Mudou fórmula → atualize o doc e os testes no mesmo commit.
 3. Para banco, `docs/MODELO-DE-DADOS.md` e `supabase/migrations/`.
+4. Para achar código sem ler arquivos inteiros, consulte o grafo: `graphify query "pergunta"`, `graphify explain "símbolo"` (lê `graphify-out/graph.json`). Depois de mudar código, rode `graphify update .`.
 
 ## Regras inegociáveis
 - **Dinheiro em centavos (inteiros)** no banco e no motor. Percentuais em decimal (0,08 = 8%). Use `decimal.js` em cálculos intermediários; arredonde para centavos só no fim (meio para cima).
