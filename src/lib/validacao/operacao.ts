@@ -8,6 +8,7 @@ export const esquemaCliente = z.object({
   email: zTextoOpcional(120).pipe(z.email("E-mail inválido.").nullable()),
   instagram: zTextoOpcional(60).transform((v) => (v ? v.replace(/^@/, "") : null)),
   documento: zTextoOpcional(20),
+  endereco: zTextoOpcional(200),
   cidade: zTextoOpcional(80),
   uf: zTextoOpcional(2)
     .transform((v) => (v ? v.toUpperCase() : null))
