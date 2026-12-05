@@ -817,12 +817,27 @@ export type Database = {
       }
     }
     Functions: {
+      ajustar_estoque: {
+        Args: {
+          p_variante_id: string
+          p_saldo_contado: number
+          p_observacao?: string
+        }
+        Returns: number
+      }
       aplicar_reajuste: {
         Args: {
           p_evento_id: string
           p_itens: Json
         }
         Returns: number
+      }
+      cancelar_pedido: {
+        Args: {
+          p_pedido_id: string
+          p_motivo?: string
+        }
+        Returns: string
       }
       despesas_fixas_mensais_centavos: {
         Args: Record<PropertyKey, never>
@@ -834,6 +849,15 @@ export type Database = {
         }
         Returns: Json
       }
+      registrar_entrada: {
+        Args: {
+          p_itens: Json
+          p_documento?: string
+          p_observacao?: string
+          p_atualizar_custo?: boolean
+        }
+        Returns: number
+      }
       registrar_venda: {
         Args: {
           p_itens: Json
@@ -841,8 +865,8 @@ export type Database = {
           p_canal_id?: string
           p_cliente_id?: string
           p_desconto_pedido_centavos?: number
-          p_rf?: number
           p_permitir_estoque_negativo?: boolean
+          p_observacoes?: string
         }
         Returns: string
       }

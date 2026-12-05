@@ -205,7 +205,7 @@ describe("registrar_venda com valor por peça", () => {
       const [v] = await q<{ id: string }>("select id from produto_variantes where sku = 'CAM-01-P'");
       await q("insert into movimentacoes_estoque (variante_id, tipo, quantidade) values ($1, 'entrada', 5)", [v!.id]);
 
-      const [ped] = await q<{ id: string }>("select public.registrar_venda($1, $2, null, null, 0, 0.15) as id", [
+      const [ped] = await q<{ id: string }>("select public.registrar_venda($1, $2) as id", [
         JSON.stringify([{ variante_id: v!.id, quantidade: 1, preco_unitario_centavos: 5590 }]),
         fp!.id,
       ]);
