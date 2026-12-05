@@ -12,3 +12,6 @@ supabase/.branches/
 .DS_Store
 Thumbs.db
 ~$*.xlsx
+*.tsbuildinfo
+next-env.d.ts
+*.pem
