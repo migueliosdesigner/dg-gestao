@@ -10,15 +10,21 @@ export interface CustosDiretosEntrada {
   freteRateadoCentavos?: number | null;
   embalagemCentavos?: number | null;
   outrosCustosCentavos?: number | null;
+  /**
+   * Taxa fixa por venda da forma de pagamento usada na precificação (ex.: R$ 0,40 por transação).
+   * Entra em CD como custo por peça vendida (decisão da proprietária, 2026-12-05).
+   */
+  taxaFixaVendaCentavos?: number | null;
 }
 
-/** CD = aquisição + frete rateado + embalagem + outros. Devolve null se faltar o custo de aquisição. */
+/** CD = aquisição + frete rateado + embalagem + outros + taxa fixa por venda. Devolve null se faltar o custo de aquisição. */
 export function custosDiretos(c: CustosDiretosEntrada): Decimal | null {
   if (c.custoAquisicaoCentavos === null || c.custoAquisicaoCentavos === undefined) return null;
   return dec(c.custoAquisicaoCentavos)
     .plus(c.freteRateadoCentavos ?? 0)
     .plus(c.embalagemCentavos ?? 0)
-    .plus(c.outrosCustosCentavos ?? 0);
+    .plus(c.outrosCustosCentavos ?? 0)
+    .plus(c.taxaFixaVendaCentavos ?? 0);
 }
 
 // ---------------------------------------------------------------
@@ -87,6 +93,11 @@ export interface RateioEntrada {
   faturamentoReferenciaCentavos?: number | null;
   /** Método valor por peça: peças previstas por mês. */
   pecasPrevistasMes?: number | null;
+  /**
+   * Método valor por peça: valor digitado pela proprietária. Quando informado, substitui o cálculo
+   * fixas ÷ peças previstas (o valor é editável).
+   */
+  valorPorPecaManualCentavos?: number | null;
 }
 
 export interface RateioResultado {
@@ -95,6 +106,8 @@ export interface RateioResultado {
   rf: Decimal | null;
   /** Valor fixo por peça em centavos (exato), que entra em CD. Sempre 0 no método percentual. null = dados insuficientes. */
   valorPorPecaCentavos: Decimal | null;
+  /** true quando o valor por peça foi digitado (não calculado). */
+  manual?: boolean;
 }
 
 /**
@@ -104,6 +117,9 @@ export interface RateioResultado {
  */
 export function rateioFixo(e: RateioEntrada): RateioResultado {
   const fixas = dec(e.despesasFixasMensaisCentavos);
+  if (e.metodo === "valor_por_peca" && e.valorPorPecaManualCentavos !== null && e.valorPorPecaManualCentavos !== undefined) {
+    return { metodo: "valor_por_peca", rf: ZERO, valorPorPecaCentavos: dec(e.valorPorPecaManualCentavos), manual: true };
+  }
   // Sem despesas fixas não há o que ratear, mesmo sem faturamento ou peças informados.
   if (fixas.isZero()) return { metodo: e.metodo, rf: ZERO, valorPorPecaCentavos: ZERO };
   if (e.metodo === "percentual") {

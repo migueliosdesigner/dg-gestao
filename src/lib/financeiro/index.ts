@@ -8,3 +8,4 @@ export * from "./composicao";
 export * from "./status";
 export * from "./precificacao";
 export * from "./vendas";
+export * from "./contexto";
