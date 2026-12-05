@@ -48,7 +48,7 @@ npm run typecheck
 1. Crie um projeto em supabase.com (região São Paulo).
 2. Authentication → Sign In / Providers → Email: desligue **Allow new users to sign up**.
 3. Authentication → Users → **Add user → Create new user**: seu e-mail e senha, com **Auto Confirm User** marcado.
-4. Aplique a migration: `npx supabase login`, `npx supabase link --project-ref <ref>` e `npx supabase db push` (ou cole o SQL de `supabase/migrations/` no SQL Editor).
+4. Aplique as migrations em ordem (0001 a 0007): cole cada arquivo de `supabase/migrations/` no SQL Editor, ou use `npx supabase login`, `npx supabase link --project-ref <ref>` e `npx supabase db push`. A 0007 é obrigatória em projetos criados depois de 30/05/2026 (o Supabase não libera mais as tabelas automaticamente).
 5. Project Settings → API: copie a URL e a chave **anon/publishable** para o `.env.local`. A `service_role` não é usada pelo app.
 6. (Opcional) `npx supabase gen types typescript --project-id <ref> --schema public > src/lib/supabase/database.types.ts`.
 
@@ -56,15 +56,8 @@ npm run typecheck
 
 Veja [docs/PROGRESSO.md](docs/PROGRESSO.md). Nada é marcado como pronto sem teste.
 
-## Subir para o GitHub (primeira vez)
-
-1. Crie um repositório **privado** vazio no GitHub chamado `dg-gestao` (sem README).
-2. Na pasta do projeto:
-   ```bash
-   git init -b main   # pule se a pasta já tiver .git
-   git add .
-   git commit -m "Estrutura inicial e documentação"
-   git remote add origin https://github.com/SEU-USUARIO/dg-gestao.git
-   git push -u origin main
-   ```
-3. Abra o repositório no Claude Code e cole o conteúdo de `PROMPT-INICIAL.md`.
+## Publicar na Vercel
+1. vercel.com → **Add New → Project** → importe o repositório `dg-gestao` do GitHub (framework Next.js é detectado; não mude build nem pasta).
+2. Em **Environment Variables**, adicione `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (os mesmos valores do `.env.local`). Não coloque a `service_role`.
+3. **Deploy**. Depois, no Supabase, em Authentication → URL Configuration, coloque o endereço da Vercel (ex.: `https://dg-gestao.vercel.app`) em **Site URL**.
+4. Cada `git push` na `main` publica uma nova versão.
