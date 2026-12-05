@@ -11,7 +11,7 @@ Fonte da verdade do motor em `src/lib/financeiro/`. Toda fórmula aqui tem teste
 
 | Termo | Símbolo | O que entra |
 |---|---|---|
-| Custos diretos unitários | `CD` | custo de aquisição + frete de aquisição rateado + embalagem + outros custos diretos |
+| Custos diretos unitários | `CD` | custo de aquisição + frete de aquisição rateado + embalagem + outros custos diretos + taxa fixa por venda da forma de pagamento padrão (+ valor fixo por peça, no método "valor por peça") |
 | Despesas variáveis % | `DV` | impostos sobre a venda + taxa da forma de pagamento + taxa de marketplace/canal + comissão |
 | Rateio de despesas fixas % | `RF` | despesas fixas mensais ÷ faturamento mensal de referência |
 | Margem desejada | `M` | definida por produto ou padrão da loja |
@@ -24,6 +24,8 @@ Fonte da verdade do motor em `src/lib/financeiro/`. Toda fórmula aqui tem teste
 ### Regras contra dupla contagem
 - Imposto entra **só** em `DV` (% sobre o preço de venda). Não somar imposto ao custo de aquisição. *(A planilha antiga aplicava imposto sobre o custo; ver `PLANILHA.md`.)*
 - Despesa fixa entra **só** via `RF`. O método alternativo "valor fixo por peça" (como na planilha) pode ser escolhido em Configurações, mas é **exclusivo**: com ele, o valor por peça entra em `CD` e `RF = 0`.
+  - O valor por peça é **editável**: se a proprietária digitar um valor em Configurações, ele vale no lugar do cálculo `despesas fixas mensais ÷ peças previstas` (e vale mesmo sem peças previstas). Vazio = calcular.
+- **Taxa fixa por venda** (R$ por transação, `formas_pagamento.taxa_fixa_centavos`): a da forma padrão entra em `CD` de toda peça, como custo por venda. Numa venda real, entra **uma vez por pedido** como despesa variável (ver "Vendas realizadas").
 - Uma mesma taxa não pode estar cadastrada em dois lugares (ex.: comissão no produto e no canal). O motor soma por chave de taxa e acusa duplicidade: cada chave entra **uma vez só** (vale a primeira ocorrência) e as demais origens são listadas como aviso para a usuária corrigir o cadastro.
 
 ## Fórmulas
@@ -44,6 +46,12 @@ Fonte da verdade do motor em `src/lib/financeiro/`. Toda fórmula aqui tem teste
 | Custo máximo de aquisição | `P × (1 − DV − RF − M) − (CD − custo de aquisição)` |
 | Ponto de equilíbrio (R$/mês) | `Despesas fixas mensais / MC% média ponderada pelas vendas` |
 | Desconto máximo mantendo margem | `1 − Preço sugerido / P` (se negativo, já está abaixo) |
+
+## Reajuste (nunca automático)
+- Mudou despesa, taxa, canal ou configuração → o sistema compara o preço sugerido de cada produto antes e depois e grava um **relatório de impacto** (`eventos_recalculo`). Nenhum preço muda até a proprietária aprovar.
+- Proposta de preço novo: o alvo (sugerido, `P × (1 ± %)` ou um preço fixo) arredondado **para cima** ao centavo (nunca fica abaixo da margem) e depois, se escolhido, para cima até o próximo final ,90 ou real inteiro. Ex.: sugerido 51,3513… → R$ 51,36; com final ,90 → R$ 51,90.
+- Ao aprovar, cada linha leva o preço que a tela mostrava; se o preço mudou nesse meio-tempo, nada é aplicado (`aplicar_reajuste` é atômico).
+- Na tela de aprovação, aumentos vêm marcados; reduções de preço só vêm marcadas quando a regra escolhida é reduzir.
 
 **Casos-limite implementados no motor:**
 - Sem despesas fixas, `RF = 0` (e valor por peça = 0) mesmo sem faturamento ou peças previstas informados.
@@ -91,4 +99,7 @@ Por item, gravado no momento da venda: `preco_unitario`, `desconto`, `custo_unit
 - CMV do item = `quantidade × custo_unitario_snapshot`
 - Variáveis do item = `receita × DV_snapshot`
 - MC do item = `receita − CMV − variáveis`
-- Resultado estimado do pedido = soma das MC − soma de `receita × rf_snapshot`
+- Resultado estimado do pedido = soma das MC − soma de `receita × rf_snapshot` − soma de `quantidade × fixo_por_peca_snapshot`
+- Método "valor por peça": `rf_snapshot = 0` e cada item grava `fixo_por_peca_snapshot_centavos` (valor digitado ou `round(fixas ÷ peças)`). Esse valor **não** entra no CMV.
+- Taxa fixa da forma de pagamento: uma vez por pedido, somada às variáveis.
+- Desconto no pedido: reduz receita, variáveis e rateio % proporcionalmente (usa DV/RF do primeiro item).

@@ -33,7 +33,17 @@ produtos 1─N historico_precos N─1 eventos_recalculo
 
 ## Operações atômicas
 - `registrar_venda(itens, forma_pagamento, canal, cliente, desconto, rf, permitir_negativo)`: cria pedido + itens com snapshot + saídas de estoque numa transação; bloqueia a variante para evitar venda dupla; recusa estoque insuficiente.
-- A fazer na Fase 2: `aplicar_reajuste(evento_id, produtos[])` e `importar_planilha(payload)`.
+- `salvar_produto(produto, variantes)`: grava produto e variantes numa transação; exige pelo menos uma variante; variante tirada da lista é apagada se nunca teve movimento ou venda, senão é desativada.
+- `aplicar_reajuste(evento_id, itens[{produto_id, preco_novo_centavos, preco_esperado_centavos}])`: trava as linhas, recusa tudo se algum preço mudou depois do relatório, grava o motivo "reajuste aprovado" no histórico e marca o relatório como revisado (`revisado_em`).
+- `importar_planilha({modo_conflito, produtos[]})`: cria categorias e fornecedores (sem diferenciar maiúsculas), produtos com uma variante cada, e atualiza ou pula os SKUs existentes; motivo "importação" no histórico.
+- `despesas_fixas_mensais_centavos()`: mesma conversão de periodicidade do motor.
+- Trigger `registrar_historico_precos`: toda mudança de custo, frete, embalagem, outros, margem ou preço gera uma linha em `historico_precos` (que só aceita inserir e ler, nunca alterar ou apagar).
+
+## Fase 2: colunas e tabelas novas
+- `configuracoes.valor_fixo_por_peca_centavos`: valor por peça digitado (null = calcular).
+- `pedido_itens.fixo_por_peca_snapshot_centavos`: despesas fixas por unidade no momento da venda (método valor por peça).
+- `eventos_recalculo.revisado_em`: quando o relatório foi aprovado ou dispensado (null = pendente).
+- Storage: bucket privado `produtos` (até 5 MB; JPEG, PNG, WebP). Arquivos em `<uid>/<arquivo>`, só a dona lê e grava. `produtos.imagem_url` guarda o caminho; a tela usa links assinados de 1 hora. A foto é reduzida para 1200 px em WebP no navegador antes de enviar.
 
 ## Segurança
 RLS forçado em todas as tabelas: `owner_id = auth.uid()`. `anon` sem acesso. Validado localmente (PGlite): outro usuário logado não vê nem altera nada; anônimo recebe "permission denied".

@@ -9,7 +9,7 @@ Cada fase termina com testes, lint e typecheck passando e `PROGRESSO.md` atualiz
 - `src/lib/financeiro`: todas as fórmulas de `FORMULAS.md` em centavos, status de rentabilidade, conversão de periodicidade; testes com o exemplo de referência e casos de borda (denominador ≤ 0, dados faltando, dupla contagem).
 - Utilitários de formato BRL/percentual/data.
 
-## Fase 2: Custos e precificação
+## Fase 2: Custos e precificação ✓ (entregue em 2026-12-05; ver PROGRESSO.md)
 - Configurações da loja (faturamento de referência, rateio, margem padrão, imposto).
 - CRUD de despesas, formas de pagamento e canais, com categorias.
 - Produtos e variantes: cadastro, imagem (Supabase Storage), precificação ao vivo enquanto digita, editável vs calculado.

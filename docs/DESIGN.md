@@ -16,10 +16,14 @@ Referências visuais em `referencia/telas/` (site da DG e editor de catálogo). 
 Status de rentabilidade (discretos, com ícone + texto, nunca só cor):
 Prejuízo `#A23B2A` · Abaixo `#C08A2E` · Dentro `#4F7A4A` · Acima `#2F6B6B` · Dados insuficientes `#8C8C8C`.
 
-Tipografia: títulos em serifada de alto contraste (Playfair Display), interface em sans geométrica (Montserrat), números tabulares (`font-variant-numeric: tabular-nums`).
+Tipografia: títulos e números de destaque em serifada de alto contraste (**Cormorant Garamond**, como nas telas de referência), interface em sans geométrica (Montserrat), números tabulares (`font-variant-numeric: tabular-nums`).
 
 ## Regras de interface
-- Sidebar fixa com módulos; conteúdo denso e legível. Nada de excesso de cards, gradientes, sombras pesadas ou animações gratuitas.
+- Sidebar fixa com módulos **agrupados** (Operação · Precificação e custos · Análise · Sistema), rótulos pequenos em caramelo; conteúdo denso e legível. Nada de excesso de cards, gradientes, sombras pesadas ou animações gratuitas.
+- Indicadores (KPI): rótulo pequeno, número grande na serifada, selo "Estimado" (tracejado) ou "Realizado" (sólido).
+- Tabelas no computador viram listas de cartões no celular. Formulários e o simulador abrem como diálogo central no computador e folha de baixo no celular.
+- Tabela de produtos: simulador fixo ao lado só em telas ≥ 1536 px; abaixo disso, clicar na linha abre o simulador em diálogo.
+- Campo calculado: fundo `--calculado`; preço sugerido em serifada grande.
 - **Editável vs calculado**: campo editável tem fundo `--papel` e borda; campo calculado é texto sem borda, com fundo levemente creme e ícone ƒ ao passar o mouse mostrando a fórmula.
 - **Estimado vs realizado**: rótulo "Estimado" (contorno tracejado) e "Realizado" (sólido) em todo indicador.
 - **Dashboard didático**: cada métrica tem ícone (?) com tooltip: *o que é*, *como é calculada*, *como melhorar*.
