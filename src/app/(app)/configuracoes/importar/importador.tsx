@@ -59,7 +59,7 @@ export function Importador({ skusExistentes }: { skusExistentes: string[] }) {
     const texto = modo === "pular" ? `Cadastrar ${novos.length} produtos novos?` : `Cadastrar ${novos.length} e atualizar ${repetidos.length} produtos existentes (custo, preço e margem)?`;
     if (!window.confirm(`${texto} Tudo é gravado de uma vez: se algo falhar, nada é importado.`)) return;
     iniciar(async () => {
-      const r = await importarPlanilha({ modo_conflito: modo, produtos: leitura.produtos.map(({ linha: _linha, ...p }) => p) });
+      const r = await importarPlanilha({ modo_conflito: modo, produtos: leitura.produtos.map((p) => ({ sku: p.sku, nome: p.nome, categoria: p.categoria, fornecedor: p.fornecedor, custo_aquisicao_centavos: p.custo_aquisicao_centavos, frete_rateado_centavos: p.frete_rateado_centavos, outros_custos_centavos: p.outros_custos_centavos, margem_desejada: p.margem_desejada, preco_praticado_centavos: p.preco_praticado_centavos })) });
       if (!r.ok) return notificar({ tipo: "erro", texto: r.erro });
       setResumo(r.dados ?? null);
       notificar({ tipo: "sucesso", texto: r.mensagem ?? "Importado." });

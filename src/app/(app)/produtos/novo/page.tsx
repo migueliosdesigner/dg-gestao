@@ -11,29 +11,24 @@ import { FormularioProduto } from "../formulario";
 export const metadata: Metadata = { title: "Novo produto" };
 
 const voltarProdutos = (
-  <Link href="/produtos" className="inline-flex items-center gap-1 text-xs font-semibold text-texto-suave hover:text-texto">
+  <Link
+    href="/produtos"
+    className="inline-flex items-center gap-1 text-xs font-semibold text-texto-suave hover:text-texto"
+  >
     <ArrowLeft size={13} aria-hidden /> Produtos
   </Link>
 );
 
 export default async function PaginaNovoProduto() {
   const { supabase, uid } = await obterSessao();
+  let dados;
   try {
-    const [loja, categorias, fornecedores] = await Promise.all([carregarLoja(supabase), listarCategorias(supabase, "produto"), listarFornecedores(supabase)]);
-    return (
-      <>
-        <CabecalhoPagina titulo="Novo produto" voltar={voltarProdutos} descricao="O preço sugerido é calculado enquanto você digita." />
-        <FormularioProduto
-          uid={uid}
-          produto={null}
-          variantes={[]}
-          foto={null}
-          entradas={loja.entradas}
-          categorias={categorias.map((c) => ({ id: c.id, nome: c.nome }))}
-          fornecedores={fornecedores.filter((f) => f.ativo).map((f) => ({ id: f.id, nome: f.nome_fantasia || f.nome }))}
-        />
-      </>
-    );
+    const [loja, categorias, fornecedores] = await Promise.all([
+      carregarLoja(supabase),
+      listarCategorias(supabase, "produto"),
+      listarFornecedores(supabase),
+    ]);
+    dados = { loja, categorias, fornecedores };
   } catch (e) {
     return (
       <>
@@ -42,4 +37,25 @@ export default async function PaginaNovoProduto() {
       </>
     );
   }
+  const { loja, categorias, fornecedores } = dados;
+  return (
+    <>
+      <CabecalhoPagina
+        titulo="Novo produto"
+        voltar={voltarProdutos}
+        descricao="O preço sugerido é calculado enquanto você digita."
+      />
+      <FormularioProduto
+        uid={uid}
+        produto={null}
+        variantes={[]}
+        foto={null}
+        entradas={loja.entradas}
+        categorias={categorias.map((c) => ({ id: c.id, nome: c.nome }))}
+        fornecedores={fornecedores
+          .filter((f) => f.ativo)
+          .map((f) => ({ id: f.id, nome: f.nome_fantasia || f.nome }))}
+      />
+    </>
+  );
 }

@@ -13,7 +13,6 @@ import { CLASSE_ENTRADA, centavosParaTexto } from "@/components/ui/campo";
 import { Dialogo } from "@/components/ui/dialogo";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { useNotificar } from "@/components/ui/notificacoes";
-import { Etiqueta } from "@/components/ui/selo";
 import { montarContextoLoja, type ContextoLojaEntrada, type FormaPagamentoContexto } from "@/lib/financeiro";
 import { produtoParaPrecificar } from "@/lib/dados/mapeadores";
 import { ROTULO_STATUS, type StatusRentabilidade } from "@/lib/financeiro/status";
