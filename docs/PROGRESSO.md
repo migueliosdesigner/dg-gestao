@@ -47,5 +47,25 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 - A importação lê só a aba Precificação. Estoque, vendas, clientes e as demais abas ficam para as próximas fases. Custos fixos da linha 2 são mostrados, não importados.
 - Exportação para Excel: Fase 4.
 
+## 2026-12-05 · Fase 3: Operação do dia a dia
+**Entregue**
+- Banco (migration 0005): `registrar_venda` calcula o rateio no banco e valida descontos, quantidades e cadastros inativos; `cancelar_pedido` com estorno por devolução; `ajustar_estoque` (contagem); `registrar_entrada` (várias peças, com opção de atualizar o custo).
+- **Estoque**: indicadores (peças, valor a custo e a venda, abaixo do mínimo), busca, filtros por categoria e situação, vista tabela (variantes expansíveis) e vista grade cor × tamanho, entrada com várias linhas, contagem com diferença na hora, estoque mínimo editável, tarefa de reposição criada a partir do alerta, histórico de movimentações.
+- **Clientes**: cadastro com total comprado, ticket médio, última compra, filtro de aniversariantes do mês, link de WhatsApp e Instagram.
+- **PDV**: catálogo com cores e tamanhos e saldo disponível, leitor de código de barras (SKU + Enter), carrinho com quantidade, preço e desconto por peça, desconto do pedido em R$ ou %, forma de pagamento, canal, cliente (com cadastro rápido), prévia de margem (custo, taxas, MC, rateio, resultado), avisos de saldo insuficiente, preço zero e prejuízo; no celular o carrinho fica numa barra fixa.
+- **Pedidos**: lista por período com faturamento, ticket médio e peças realizados; detalhe com o resultado da venda só pelos snapshots; cancelamento com motivo.
+- **Tarefas**: calendário mês, semana e lista, cores por categoria, recorrência diária/semanal/mensal, atrasadas, prioridade, arrastar para mudar o dia, categorias de tarefa.
+- **Planilha atualizada**: `GET /api/planilha` exporta Precificação, Estoque, Mov. Estoque, Vendas, Fornecedores e Clientes no formato da original (ver `PLANILHA.md`). Três erros da planilha original documentados.
+
+**Como foi verificado**
+- `npm test`: 228 testes (24 arquivos), incluindo os de banco da Fase 3 em PGlite (entrada, venda com RF, linhas repetidas, descontos, cadastros inativos, estoque negativo, cancelamento uma vez só, contagem), o painel de estoque, o carrinho, os pedidos gravados, os períodos em fuso de São Paulo, a recorrência, a exportação (relida pelo SheetJS e pelo importador) e a conferência com as fórmulas da planilha.
+- `npm run lint`, `npm run typecheck` e `npm run build` sem erros.
+- No navegador, com página temporária de dados fictícios (apagada, não commitada): estoque (tabela, grade, contagem, entrada com validação de linha vazia), PDV (prévia de margem conferida à mão: total 888,30, MC 430,28, resultado 297,03; bloqueio por saldo insuficiente) e tarefas (mês, semana, edição), em 1024 px e 375 px.
+
+**Pendente / não verificado**
+- As migrations 0002 a 0005 **não foram aplicadas** no Supabase real; vendas, cancelamentos, entradas, contagens, clientes, tarefas e o download da planilha **não foram testados com o banco real**.
+- Pedidos e clientes não foram vistos no navegador (dependem do banco); só testes e typecheck.
+- Em tarefas que repetem, não dá para marcar só uma ocorrência como feita (sugestão registrada no ROADMAP).
+
 ## Próximo passo
-Aplicar as migrations 0002 a 0004 no Supabase, criar a conta da proprietária e conferir as telas com dados reais. Depois, Fase 3 (estoque, PDV e calendário), após confirmação.
+Aplicar as migrations 0002 a 0005 no Supabase, criar a conta da proprietária e conferir tudo com dados reais. Depois, Fase 4 (plano em `ROADMAP.md`).

@@ -32,7 +32,10 @@ produtos 1─N historico_precos N─1 eventos_recalculo
 ```
 
 ## Operações atômicas
-- `registrar_venda(itens, forma_pagamento, canal, cliente, desconto, rf, permitir_negativo)`: cria pedido + itens com snapshot + saídas de estoque numa transação; bloqueia a variante para evitar venda dupla; recusa estoque insuficiente.
+- `registrar_venda(itens, forma_pagamento, canal, cliente, desconto_pedido, permitir_negativo, observacoes)` (versão da Fase 3): cria pedido + itens com snapshot + saídas de estoque numa transação; bloqueia a variante para evitar venda dupla; recusa estoque insuficiente. **Calcula o rateio no próprio banco** (RF = fixas ÷ faturamento de referência, ou valor por peça); o navegador não manda mais. Recusa forma, canal ou variante inativos, quantidade ≤ 0, preço negativo, desconto de item maior que o item e desconto do pedido maior que o total.
+- `cancelar_pedido(pedido, motivo)`: marca como cancelado (uma vez só), anota o motivo nas observações e devolve o estoque com movimentos `devolucao` espelhando cada saída. O pedido nunca é apagado.
+- `ajustar_estoque(variante, saldo_contado, observacao)`: contagem física; grava um `ajuste` com a diferença (documento "Contagem") e devolve a diferença. Recusa contagem negativa.
+- `registrar_entrada(itens[{variante_id, quantidade, custo_unitario_centavos?}], documento, observacao, atualizar_custo)`: entrada de mercadoria com várias linhas; com `atualizar_custo` grava o novo custo de compra (histórico com motivo "entrada de estoque").
 - `salvar_produto(produto, variantes)`: grava produto e variantes numa transação; exige pelo menos uma variante; variante tirada da lista é apagada se nunca teve movimento ou venda, senão é desativada.
 - `aplicar_reajuste(evento_id, itens[{produto_id, preco_novo_centavos, preco_esperado_centavos}])`: trava as linhas, recusa tudo se algum preço mudou depois do relatório, grava o motivo "reajuste aprovado" no histórico e marca o relatório como revisado (`revisado_em`).
 - `importar_planilha({modo_conflito, produtos[]})`: cria categorias e fornecedores (sem diferenciar maiúsculas), produtos com uma variante cada, e atualiza ou pula os SKUs existentes; motivo "importação" no histórico.

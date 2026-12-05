@@ -103,3 +103,12 @@ Por item, gravado no momento da venda: `preco_unitario`, `desconto`, `custo_unit
 - Método "valor por peça": `rf_snapshot = 0` e cada item grava `fixo_por_peca_snapshot_centavos` (valor digitado ou `round(fixas ÷ peças)`). Esse valor **não** entra no CMV.
 - Taxa fixa da forma de pagamento: uma vez por pedido, somada às variáveis.
 - Desconto no pedido: reduz receita, variáveis e rateio % proporcionalmente (usa DV/RF do primeiro item).
+
+## Estoque (igual à aba Estoque da planilha)
+- Saldo da variante = soma dos movimentos (entradas e devoluções positivas, vendas negativas, ajustes com sinal).
+- Situação: saldo ≤ 0 → **Sem estoque**; saldo ≤ mínimo → **Repor**; senão **Normal**. A peça mostra a pior situação entre suas cores e tamanhos.
+- Valor em estoque = saldo positivo × custo da peça (compra + frete + embalagem + outros). Saldo negativo não vira dinheiro.
+- Entradas e saídas do painel são dos últimos 30 dias; ajustes de contagem ficam fora dessas duas colunas.
+
+## PDV (prévia antes de confirmar)
+A prévia usa o mesmo `calcularPedido` das vendas gravadas, com as taxas da forma e do canal escolhidos e o rateio calculado igual ao banco (`rateioDaVenda`). Desconto em % do pedido = subtotal líquido × % (meio para cima). O banco recalcula e grava os snapshots na confirmação. O detalhe do pedido recalcula o resultado só com os snapshots (`calcularPedidoGravado`).
