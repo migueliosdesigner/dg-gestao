@@ -83,7 +83,7 @@
   --color-status-insuficiente: var(--status-insuficiente);
 
   --font-sans: var(--fonte-montserrat), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--fonte-playfair), ui-serif, Georgia, serif;
+  --font-serif: var(--fonte-titulos), ui-serif, Georgia, serif;
 }
 
 html {

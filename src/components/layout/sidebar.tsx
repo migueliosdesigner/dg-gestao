@@ -6,32 +6,38 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { sair } from "@/app/(auth)/login/acoes";
 import { Logo } from "@/components/marca/logo";
-import { MODULOS } from "./modulos";
+import { GRUPOS, MODULOS } from "./modulos";
 import { BotaoTema } from "./tema";
 
 function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
   const caminho = usePathname();
   return (
-    <nav aria-label="Módulos" className="flex flex-col gap-1">
-      {MODULOS.map(({ href, nome, icone: Icone }) => {
-        const ativo = caminho === href || caminho.startsWith(`${href}/`);
-        return (
-          <Link
-            key={href}
-            href={href}
-            onClick={aoNavegar}
-            aria-current={ativo ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-              ativo
-                ? "bg-sidebar-ativo text-sidebar-ativo-texto"
-                : "text-sidebar-texto hover:bg-sidebar-linha"
-            }`}
-          >
-            <Icone size={18} strokeWidth={1.6} aria-hidden />
-            {nome}
-          </Link>
-        );
-      })}
+    <nav aria-label="Módulos" className="flex flex-col gap-5">
+      {GRUPOS.map((grupo) => (
+        <div key={grupo}>
+          <p className="mb-1.5 px-3 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-caramelo">{grupo}</p>
+          <ul className="flex flex-col gap-0.5">
+            {MODULOS.filter((m) => m.grupo === grupo).map(({ href, nome, icone: Icone }) => {
+              const ativo = caminho === href || caminho.startsWith(`${href}/`);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    onClick={aoNavegar}
+                    aria-current={ativo ? "page" : undefined}
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[0.8125rem] font-semibold transition-colors ${
+                      ativo ? "bg-sidebar-ativo text-sidebar-ativo-texto" : "text-sidebar-texto hover:bg-sidebar-linha"
+                    }`}
+                  >
+                    <Icone size={16} strokeWidth={1.7} aria-hidden />
+                    {nome}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }
@@ -60,9 +66,9 @@ function Rodape({ email }: { email: string | null }) {
 
 function Marca() {
   return (
-    <div className="flex flex-col items-center gap-1 pb-6 pt-2 text-center">
-      <Logo tamanho={60} />
-      <p className="text-sm text-sidebar-suave">Gestão da loja</p>
+    <div className="flex flex-col items-center gap-1 pb-5 pt-1 text-center">
+      <Logo tamanho={52} />
+      <p className="text-xs text-sidebar-suave">DG Concept · Gestão</p>
     </div>
   );
 }
@@ -73,10 +79,10 @@ export function Sidebar({ email }: { email: string | null }) {
   return (
     <>
       {/* Desktop: fixa à esquerda */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-sidebar px-5 py-6 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar px-4 py-6 lg:flex">
         <Marca />
-        <div className="mb-4 border-t border-sidebar-linha" />
-        <div className="flex-1 overflow-y-auto">
+        <div className="mb-5 border-t border-sidebar-linha" />
+        <div className="-mx-1 flex-1 overflow-y-auto px-1 pb-4">
           <Navegacao />
         </div>
         <Rodape email={email} />

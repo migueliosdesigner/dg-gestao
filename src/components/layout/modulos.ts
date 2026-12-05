@@ -10,11 +10,16 @@ import {
   Settings,
   ShoppingBag,
   Tag,
+  Truck,
 } from "lucide-react";
+
+export type GrupoModulo = "Operação" | "Precificação e custos" | "Análise" | "Sistema";
+export const GRUPOS: GrupoModulo[] = ["Operação", "Precificação e custos", "Análise", "Sistema"];
 
 export interface Modulo {
   href: `/${string}`;
   nome: string;
+  grupo: GrupoModulo;
   icone: LucideIcon;
   /** Fase do ROADMAP em que o módulo é entregue. */
   fase: number;
@@ -27,6 +32,7 @@ export interface Modulo {
 export const MODULOS: Modulo[] = [
   {
     href: "/dashboard",
+    grupo: "Operação",
     nome: "Dashboard",
     icone: LayoutDashboard,
     fase: 4,
@@ -39,6 +45,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     href: "/produtos",
+    grupo: "Precificação e custos",
     nome: "Produtos",
     icone: Tag,
     fase: 2,
@@ -51,6 +58,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     href: "/despesas",
+    grupo: "Precificação e custos",
     nome: "Despesas",
     icone: Receipt,
     fase: 2,
@@ -62,6 +70,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     href: "/taxas",
+    grupo: "Precificação e custos",
     nome: "Taxas e canais",
     icone: Percent,
     fase: 2,
@@ -73,7 +82,17 @@ export const MODULOS: Modulo[] = [
     ],
   },
   {
+    href: "/fornecedores",
+    grupo: "Precificação e custos",
+    nome: "Fornecedores",
+    icone: Truck,
+    fase: 2,
+    descricao: "Cadastro de fornecedores, usado nos produtos e nos filtros.",
+    recursos: ["Contato, prazo de pagamento e observações"],
+  },
+  {
     href: "/estoque",
+    grupo: "Operação",
     nome: "Estoque",
     icone: Boxes,
     fase: 3,
@@ -82,6 +101,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     href: "/pdv",
+    grupo: "Operação",
     nome: "PDV e pedidos",
     icone: ShoppingBag,
     fase: 3,
@@ -94,6 +114,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     href: "/tarefas",
+    grupo: "Operação",
     nome: "Tarefas",
     icone: CalendarDays,
     fase: 3,
@@ -105,6 +126,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     href: "/simuladores",
+    grupo: "Análise",
     nome: "Simuladores",
     icone: Calculator,
     fase: 4,
@@ -113,6 +135,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     href: "/relatorios",
+    grupo: "Análise",
     nome: "Relatórios",
     icone: BarChart3,
     fase: 4,
@@ -121,6 +144,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     href: "/configuracoes",
+    grupo: "Sistema",
     nome: "Configurações",
     icone: Settings,
     fase: 2,
