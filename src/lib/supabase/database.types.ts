@@ -162,6 +162,7 @@ export type Database = {
           tolerancia_margem: number
           aliquota_imposto_venda: number
           atualizado_em: string
+          valor_fixo_por_peca_centavos: number | null
         }
         Insert: {
           owner_id?: string
@@ -174,6 +175,7 @@ export type Database = {
           tolerancia_margem?: number
           aliquota_imposto_venda?: number
           atualizado_em?: string
+          valor_fixo_por_peca_centavos?: number | null
         }
         Update: {
           owner_id?: string
@@ -186,6 +188,7 @@ export type Database = {
           tolerancia_margem?: number
           aliquota_imposto_venda?: number
           atualizado_em?: string
+          valor_fixo_por_peca_centavos?: number | null
         }
         Relationships: []
       }
@@ -487,6 +490,7 @@ export type Database = {
           preco_unitario_centavos: number
           desconto_centavos: number
           custo_unitario_snapshot_centavos: number
+          fixo_por_peca_snapshot_centavos: number
         }
         Insert: {
           id?: string
@@ -498,6 +502,7 @@ export type Database = {
           preco_unitario_centavos: number
           desconto_centavos?: number
           custo_unitario_snapshot_centavos: number
+          fixo_por_peca_snapshot_centavos?: number
         }
         Update: {
           id?: string
@@ -509,6 +514,7 @@ export type Database = {
           preco_unitario_centavos?: number
           desconto_centavos?: number
           custo_unitario_snapshot_centavos?: number
+          fixo_por_peca_snapshot_centavos?: number
         }
         Relationships: [
           {
@@ -808,6 +814,23 @@ export type Database = {
       }
     }
     Functions: {
+      aplicar_reajuste: {
+        Args: {
+          p_evento_id: string
+          p_itens: Json
+        }
+        Returns: number
+      }
+      despesas_fixas_mensais_centavos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      importar_planilha: {
+        Args: {
+          p_dados: Json
+        }
+        Returns: Json
+      }
       registrar_venda: {
         Args: {
           p_itens: Json
@@ -817,6 +840,13 @@ export type Database = {
           p_desconto_pedido_centavos?: number
           p_rf?: number
           p_permitir_estoque_negativo?: boolean
+        }
+        Returns: string
+      }
+      salvar_produto: {
+        Args: {
+          p_produto: Json
+          p_variantes: Json
         }
         Returns: string
       }

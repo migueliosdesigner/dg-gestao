@@ -2,28 +2,15 @@
 // Roda as migrations num Postgres embarcado (PGlite), lê o catálogo e escreve os tipos no formato
 // do `supabase gen types typescript`. Depois de criar o projeto real, prefira:
 //   npx supabase gen types typescript --project-id <id> --schema public > src/lib/supabase/database.types.ts
-import { PGlite } from "@electric-sql/pglite";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { criarBancoLocal } from "./banco-local.mjs";
 
 const raiz = fileURLToPath(new URL("..", import.meta.url));
-const pastaMigrations = join(raiz, "supabase", "migrations");
 const destino = join(raiz, "src", "lib", "supabase", "database.types.ts");
 
-const db = new PGlite();
-
-// Simula o mínimo do Supabase: schema auth, auth.users, auth.uid() e os papéis.
-await db.exec(`
-  create schema auth;
-  create table auth.users (id uuid primary key);
-  create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
-  create role anon; create role authenticated;
-`);
-
-for (const arquivo of readdirSync(pastaMigrations).filter((f) => f.endsWith(".sql")).sort()) {
-  await db.exec(readFileSync(join(pastaMigrations, arquivo), "utf8"));
-}
+const db = await criarBancoLocal();
 
 const tipoTs = (udt) => {
   if (["int2", "int4", "int8", "numeric", "float4", "float8"].includes(udt)) return "number";
@@ -126,7 +113,7 @@ const blocoFuncao = (f) => {
     return `${ind(5)}${f.nomes[i]}${temPadrao ? "?" : ""}: ${tipoTs(pgParaUdt[t] ?? t)}`;
   });
   return (
-    `${ind(3)}${f.proname}: {\n${ind(4)}Args: ${args.length ? `{\n${args.join("\n")}\n${ind(4)}}` : "never"}\n` +
+    `${ind(3)}${f.proname}: {\n${ind(4)}Args: ${args.length ? `{\n${args.join("\n")}\n${ind(4)}}` : "Record<PropertyKey, never>"}\n` +
     `${ind(4)}Returns: ${tipoTs(pgParaUdt[f.retorno] ?? f.retorno)}\n${ind(3)}}`
   );
 };
