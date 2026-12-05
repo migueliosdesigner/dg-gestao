@@ -1,8 +1,8 @@
-import { ReceiptText, ShoppingBag } from "lucide-react";
+import { Download, ReceiptText, ShoppingBag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FalhaCarregamento } from "@/components/comum/falha-carregamento";
-import { BotaoLink } from "@/components/ui/botao";
+import { BotaoLink, classesBotao } from "@/components/ui/botao";
 import { Cartao, CartaoKpi } from "@/components/ui/cartao";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
@@ -61,9 +61,14 @@ export default async function PaginaPedidos({ searchParams }: { searchParams: Pr
         voltar={voltar}
         descricao="Vendas registradas no PDV. Valores vêm do que foi gravado na hora da venda."
         acoes={
+          <>
+          <a href="/api/planilha" download className={classesBotao("secundario")}>
+            <Download size={16} aria-hidden /> Planilha
+          </a>
           <BotaoLink href="/pdv">
             <ShoppingBag size={16} aria-hidden /> Nova venda
           </BotaoLink>
+          </>
         }
       />
       <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Período">

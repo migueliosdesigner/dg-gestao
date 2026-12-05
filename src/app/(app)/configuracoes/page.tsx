@@ -1,7 +1,7 @@
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Download } from "lucide-react";
 import type { Metadata } from "next";
 import { FalhaCarregamento } from "@/components/comum/falha-carregamento";
-import { BotaoLink } from "@/components/ui/botao";
+import { BotaoLink, classesBotao } from "@/components/ui/botao";
 import { CabecalhoCartao, Cartao } from "@/components/ui/cartao";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { listarCategorias } from "@/lib/dados/consultas";
@@ -39,9 +39,14 @@ export default async function PaginaConfiguracoes() {
         titulo="Configurações"
         descricao="Parâmetros da loja usados em todos os cálculos de preço."
         acoes={
-          <BotaoLink href="/configuracoes/importar" variante="secundario">
-            <FileSpreadsheet size={16} aria-hidden /> Importar planilha
-          </BotaoLink>
+          <>
+            <BotaoLink href="/configuracoes/importar" variante="secundario">
+              <FileSpreadsheet size={16} aria-hidden /> Importar planilha
+            </BotaoLink>
+            <a href="/api/planilha" download className={classesBotao("secundario")}>
+              <Download size={16} aria-hidden /> Baixar planilha atualizada
+            </a>
+          </>
         }
       />
       <FormularioConfiguracoes
