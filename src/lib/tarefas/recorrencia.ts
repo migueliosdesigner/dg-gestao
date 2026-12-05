@@ -1,3 +1,5 @@
+import { partesSP } from "./datas";
+
 /** Ocorrências de tarefas recorrentes dentro de uma janela de datas (dias no fuso local, "AAAA-MM-DD"). */
 export type Recorrencia = "diaria" | "semanal" | "mensal" | null;
 
@@ -33,8 +35,8 @@ export function expandirOcorrencias<T extends TarefaBase>(tarefas: readonly T[],
   const ini = paraData(de);
   const saida: Ocorrencia<T>[] = [];
   for (const t of tarefas) {
-    const d0 = new Date(t.inicio);
-    const base = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate());
+    // Dia da tarefa no fuso de São Paulo, independente do fuso do navegador
+    const base = paraData(partesSP(t.inicio).dia);
     if (!t.recorrencia) {
       if (base >= ini && base <= fim) saida.push({ tarefa: t, dia: diaISO(base), original: true });
       continue;

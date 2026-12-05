@@ -11,7 +11,7 @@ import { excluirCategoria, salvarCategoria } from "./acoes";
 
 const CORES = ["#3E2016", "#C9A27E", "#8A5A44", "#4F7A4A", "#2F6B6B", "#C08A2E", "#A23B2A", "#7A6458"];
 
-export function ListaCategorias({ tipo, titulo, categorias }: { tipo: "produto" | "despesa"; titulo: string; categorias: LinhaCategoria[] }) {
+export function ListaCategorias({ tipo, titulo, categorias }: { tipo: "produto" | "despesa" | "tarefa"; titulo: string; categorias: LinhaCategoria[] }) {
   const router = useRouter();
   const notificar = useNotificar();
   const [pendente, iniciar] = useTransition();
