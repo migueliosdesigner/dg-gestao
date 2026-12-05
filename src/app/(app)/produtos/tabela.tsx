@@ -207,7 +207,7 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
 
   const filtros = (
     <>
-      <select className={`${CLASSE_ENTRADA} lg:w-auto`} value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Filtrar por status">
+      <select className={`${CLASSE_ENTRADA} xl:w-auto`} value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Filtrar por status">
         <option value="">Todos os status</option>
         <option value="problemas">Precisam de atenção</option>
         {(Object.keys(ROTULO_STATUS) as StatusRentabilidade[]).map((s) => (
@@ -216,7 +216,7 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
           </option>
         ))}
       </select>
-      <select className={`${CLASSE_ENTRADA} lg:w-auto`} value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Filtrar por categoria">
+      <select className={`${CLASSE_ENTRADA} xl:w-auto`} value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Filtrar por categoria">
         <option value="">Todas as categorias</option>
         <option value="sem">Sem categoria</option>
         {categorias.map((c) => (
@@ -225,7 +225,7 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
           </option>
         ))}
       </select>
-      <select className={`${CLASSE_ENTRADA} lg:w-auto`} value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} aria-label="Filtrar por fornecedor">
+      <select className={`${CLASSE_ENTRADA} xl:w-auto`} value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} aria-label="Filtrar por fornecedor">
         <option value="">Todos os fornecedores</option>
         <option value="sem">Sem fornecedor</option>
         {fornecedores.map((f) => (
@@ -234,7 +234,7 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
           </option>
         ))}
       </select>
-      <select className={`${CLASSE_ENTRADA} lg:w-auto`} value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)} aria-label="Filtrar por situação">
+      <select className={`${CLASSE_ENTRADA} xl:w-auto`} value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)} aria-label="Filtrar por situação">
         <option value="ativos">Ativos</option>
         <option value="inativos">Inativos</option>
         <option value="todos">Todos</option>
@@ -253,15 +253,15 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
     );
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_340px]">
       <Cartao className="min-w-0 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-linha p-3">
           <div className="relative min-w-52 flex-1">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave" aria-hidden />
             <input className={`${CLASSE_ENTRADA} pl-9`} placeholder="Buscar por peça, SKU ou coleção…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar produto" />
           </div>
-          <div className="hidden flex-wrap gap-2 lg:flex">{filtros}</div>
-          <Botao variante="secundario" className="lg:hidden" onClick={() => setFiltrosMovel(true)}>
+          <div className="hidden flex-wrap gap-2 xl:flex">{filtros}</div>
+          <Botao variante="secundario" className="xl:hidden" onClick={() => setFiltrosMovel(true)}>
             <SlidersHorizontal size={15} aria-hidden /> Filtros{filtrosAtivos > 0 && ` (${filtrosAtivos})`}
           </Botao>
         </div>
@@ -314,14 +314,17 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
                     return (
                       <tr
                         key={l.id}
-                        onClick={() => setAtivoId(l.id)}
+                        onClick={() => {
+                          setAtivoId(l.id);
+                          if (!window.matchMedia("(min-width: 1536px)").matches) setSimuladorMovel(true);
+                        }}
                         className={`cursor-pointer border-b border-linha last:border-0 ${sel ? "bg-caramelo/15" : "hover:bg-creme/50"} ${l.ativo ? "" : "opacity-60"}`}
                       >
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                           <input type="checkbox" checked={selecionados.has(l.id)} onChange={() => marcar(l.id)} aria-label={`Selecionar ${l.nome}`} className="size-4 accent-marrom" />
                         </td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center gap-3">
+                          <div className="flex min-w-52 items-center gap-3">
                             <Miniatura src={l.foto} nome={l.nome} tamanho={34} />
                             <div className="min-w-0">
                               <Link href={`/produtos/${l.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 font-semibold hover:underline">
@@ -394,12 +397,12 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
           </>
         )}
         <p className="border-t border-linha px-3 py-2 text-xs text-texto-suave">
-          {visiveis.length} de {produtos.length} produtos · valores estimados pelo cadastro · clique no preço praticado para editar
+          {visiveis.length} de {produtos.length} produtos · valores estimados pelo cadastro · clique numa linha para simular ou no preço para editar
         </p>
       </Cartao>
 
       {/* Simulador fixo ao lado no computador grande */}
-      <Cartao className="hidden p-5 xl:sticky xl:top-6 xl:block">
+      <Cartao className="hidden p-5 2xl:sticky 2xl:top-6 2xl:block">
         {ativo ? (
           <>
             <Simulador key={`${ativo.id}-${ativo.preco_praticado_centavos}`} produto={paraSimulador(ativo)} entradas={entradas} formas={formas} aoAplicar={aplicarDoSimulador} aplicando={pendente} />
@@ -411,16 +414,7 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
           <p className="text-sm text-texto-suave">Clique em uma linha para simular.</p>
         )}
       </Cartao>
-      {/* Telas menores: botão abre o simulador */}
-      {ativo && (
-        <div className="hidden md:block xl:hidden">
-          <Botao variante="secundario" onClick={() => setSimuladorMovel(true)}>
-            Simular “{ativo.nome}”
-          </Botao>
-        </div>
-      )}
-
-      <Dialogo aberto={simuladorMovel && !!ativo} aoFechar={() => setSimuladorMovel(false)} titulo="Simular preço">
+      <Dialogo aberto={simuladorMovel && !!ativo} aoFechar={() => setSimuladorMovel(false)} titulo="Simular preço" largura="sm:max-w-md">
         {ativo && (
           <>
             <Simulador key={`m-${ativo.id}-${ativo.preco_praticado_centavos}`} produto={paraSimulador(ativo)} entradas={entradas} formas={formas} aoAplicar={aplicarDoSimulador} aplicando={pendente} />

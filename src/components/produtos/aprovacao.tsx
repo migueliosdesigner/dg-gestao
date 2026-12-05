@@ -30,19 +30,27 @@ interface Props {
   aoAprovar: (itens: ItemAprovado[]) => void;
   aprovando?: boolean;
   acoesExtras?: React.ReactNode;
+  /** Já deixar marcadas as linhas em que o preço cai (só quando a regra é reduzir). Padrão: só aumentos. */
+  marcarReducoes?: boolean;
 }
 
 /**
  * Tabela de aprovação de preços: a proprietária marca, edita o preço novo e aprova.
  * Status e lucro são recalculados ao vivo para o preço digitado.
  */
-export function TabelaAprovacao({ linhas, entradas, aoAprovar, aprovando, acoesExtras }: Props) {
+export function TabelaAprovacao({ linhas, entradas, aoAprovar, aprovando, acoesExtras, marcarReducoes = false }: Props) {
   const ctx = useMemo(() => montarContextoLoja(entradas), [entradas]);
   const [estado, setEstado] = useState<Record<string, { marcado: boolean; texto: string }>>(() =>
     Object.fromEntries(
       linhas.map((l) => [
         l.produto.id,
-        { marcado: l.proposto !== null && l.proposto !== l.produto.precoPraticadoCentavos, texto: centavosParaTexto(l.proposto) },
+        {
+          marcado:
+            l.proposto !== null &&
+            l.proposto !== l.produto.precoPraticadoCentavos &&
+            (marcarReducoes || l.produto.precoPraticadoCentavos === null || l.proposto > l.produto.precoPraticadoCentavos),
+          texto: centavosParaTexto(l.proposto),
+        },
       ]),
     ),
   );
@@ -101,6 +109,7 @@ export function TabelaAprovacao({ linhas, entradas, aoAprovar, aprovando, acoesE
                     {l.detalhe && ` · ${l.detalhe}`}
                   </p>
                   {l.aviso && <p className="text-xs text-status-abaixo">{l.aviso}</p>}
+                  {novo !== null && l.produto.precoPraticadoCentavos !== null && novo < l.produto.precoPraticadoCentavos && <p className="text-xs font-semibold text-status-abaixo">↓ Redução de preço</p>}
                 </td>
                 <td className="numeros px-3 py-2 text-right text-texto-suave">{formatarMoeda(l.produto.precoPraticadoCentavos)}</td>
                 <td className="px-3 py-2 text-right">

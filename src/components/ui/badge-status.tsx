@@ -13,7 +13,7 @@ const ESTILO: Record<StatusRentabilidade, { icone: LucideIcon; classe: string }>
 export function BadgeStatus({ status }: { status: StatusRentabilidade }) {
   const { icone: Icone, classe } = ESTILO[status];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${classe}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${classe}`}>
       <Icone size={12} aria-hidden />
       {ROTULO_STATUS[status]}
     </span>

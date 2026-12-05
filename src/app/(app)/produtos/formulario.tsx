@@ -195,7 +195,7 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
         salvar();
       }}
       noValidate
-      className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"
+      className="grid items-start gap-5 pb-20 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-0"
     >
       <div className="flex min-w-0 flex-col gap-5">
         {erroGeral && <Aviso tipo="erro">{erroGeral}</Aviso>}
@@ -374,10 +374,22 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
           </div>
         </Cartao>
         <ValorCalculado rotulo="Fórmula" valor="CD ÷ (1 − DV − RF − M)" formula="Preço sugerido = custos diretos divididos por (1 − taxas − rateio fixo − margem). Veja docs/FORMULAS.md." />
-        <Botao type="submit" carregando={salvando} className="w-full">
+        <Botao type="submit" carregando={salvando} className="hidden w-full lg:inline-flex">
           <Save size={16} aria-hidden /> {p ? "Salvar alterações" : "Cadastrar produto"}
         </Botao>
       </aside>
+
+      {/* Celular: preço sugerido e botão sempre à mão */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="min-w-0 flex-1">
+          <p className="text-[0.65rem] text-texto-suave">Sugerido</p>
+          <p className="numeros truncate font-serif text-xl font-semibold text-marrom">{formatarMoeda(r.centavos.precoSugerido)}</p>
+        </div>
+        <BadgeStatus status={r.status} />
+        <Botao type="submit" carregando={salvando}>
+          <Save size={16} aria-hidden /> Salvar
+        </Botao>
+      </div>
     </form>
   );
 }

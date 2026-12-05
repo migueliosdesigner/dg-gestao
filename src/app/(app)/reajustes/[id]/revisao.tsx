@@ -58,7 +58,7 @@ export function RevisaoRelatorio({ eventoId, produtos, relatorio, entradas, revi
       <div className="flex flex-wrap items-center gap-2 border-b border-linha px-4 py-3">
         <label className="flex items-center gap-2 text-sm text-texto-suave">
           Arredondar para cima
-          <select className={`${CLASSE_ENTRADA} w-auto`} value={arredondamento} onChange={(e) => setArredondamento(e.target.value as Arredondamento)}>
+          <select className={`${CLASSE_ENTRADA} w-auto!`} value={arredondamento} onChange={(e) => setArredondamento(e.target.value as Arredondamento)}>
             <option value="final_90">Final ,90</option>
             <option value="inteiro">Reais inteiros</option>
             <option value="centavos">Sem arredondar</option>

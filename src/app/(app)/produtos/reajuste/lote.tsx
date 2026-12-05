@@ -78,8 +78,8 @@ export function ReajusteLote({ produtos, entradas }: { produtos: ProdutoRecalcul
         </div>
       </Cartao>
       <Cartao className="overflow-hidden">
-        <CabecalhoCartao titulo={`${produtos.length} ${produtos.length === 1 ? "produto" : "produtos"}`} descricao="Marque o que quer aprovar. Você pode editar cada preço novo." />
-        <TabelaAprovacao key={chave} linhas={linhas} entradas={entradas} aoAprovar={aprovar} aprovando={aplicando} />
+        <CabecalhoCartao titulo={`${produtos.length} ${produtos.length === 1 ? "produto" : "produtos"}`} descricao="Aumentos já vêm marcados; reduções você marca se quiser. Dá para editar cada preço novo." />
+        <TabelaAprovacao key={chave} linhas={linhas} entradas={entradas} aoAprovar={aprovar} aprovando={aplicando} marcarReducoes={tipo === "reducao" || tipo === "preco"} />
       </Cartao>
     </div>
   );

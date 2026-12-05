@@ -107,7 +107,7 @@ export function PainelFornecedores({ fornecedores }: { fornecedores: FornecedorC
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave" aria-hidden />
             <input className={`${CLASSE_ENTRADA} pl-9`} placeholder="Buscar por nome, contato ou cidade…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar fornecedor" />
           </div>
-          <select className={`${CLASSE_ENTRADA} w-auto`} value={situacao} onChange={(e) => setSituacao(e.target.value)} aria-label="Filtrar por situação">
+          <select className={`${CLASSE_ENTRADA} w-auto!`} value={situacao} onChange={(e) => setSituacao(e.target.value)} aria-label="Filtrar por situação">
             <option value="ativos">Ativos</option>
             <option value="inativos">Inativos</option>
             <option value="todos">Todos</option>

@@ -113,7 +113,7 @@ export function PainelDespesas({ despesas, categorias }: { despesas: LinhaDespes
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave" aria-hidden />
             <input className={`${CLASSE_ENTRADA} pl-9`} placeholder="Buscar despesa…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar despesa" />
           </div>
-          <select className={`${CLASSE_ENTRADA} w-auto`} value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Filtrar por categoria">
+          <select className={`${CLASSE_ENTRADA} w-auto!`} value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Filtrar por categoria">
             <option value="">Todas as categorias</option>
             {categorias.map((c) => (
               <option key={c.id} value={c.id}>
@@ -121,7 +121,7 @@ export function PainelDespesas({ despesas, categorias }: { despesas: LinhaDespes
               </option>
             ))}
           </select>
-          <select className={`${CLASSE_ENTRADA} w-auto`} value={situacao} onChange={(e) => setSituacao(e.target.value)} aria-label="Filtrar por situação">
+          <select className={`${CLASSE_ENTRADA} w-auto!`} value={situacao} onChange={(e) => setSituacao(e.target.value)} aria-label="Filtrar por situação">
             <option value="ativas">Ativas</option>
             <option value="inativas">Inativas</option>
             <option value="todas">Todas</option>
