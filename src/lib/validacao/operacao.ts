@@ -1,0 +1,106 @@
+import { z } from "zod";
+import { zBooleano, zIdOpcional, zTextoObrigatorio, zTextoOpcional } from "./campos";
+
+export const esquemaCliente = z.object({
+  id: zIdOpcional,
+  nome: zTextoObrigatorio("o nome", 120),
+  telefone: zTextoOpcional(30),
+  email: zTextoOpcional(120).pipe(z.email("E-mail inválido.").nullable()),
+  instagram: zTextoOpcional(60).transform((v) => (v ? v.replace(/^@/, "") : null)),
+  documento: zTextoOpcional(20),
+  cidade: zTextoOpcional(80),
+  uf: zTextoOpcional(2)
+    .transform((v) => (v ? v.toUpperCase() : null))
+    .pipe(z.string().regex(/^[A-Z]{2}$/, "Use a sigla com 2 letras (ex.: MG).").nullable()),
+  data_nascimento: zTextoOpcional(10).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").nullable()),
+  ativo: zBooleano,
+  observacoes: zTextoOpcional(),
+});
+export type DadosCliente = z.output<typeof esquemaCliente>;
+
+export const PRIORIDADES = [
+  { valor: "baixa", rotulo: "Baixa" },
+  { valor: "media", rotulo: "Média" },
+  { valor: "alta", rotulo: "Alta" },
+] as const;
+export const STATUS_TAREFA = [
+  { valor: "a_fazer", rotulo: "A fazer" },
+  { valor: "fazendo", rotulo: "Fazendo" },
+  { valor: "feito", rotulo: "Feito" },
+] as const;
+export const RECORRENCIAS = [
+  { valor: "", rotulo: "Não repete" },
+  { valor: "diaria", rotulo: "Todo dia" },
+  { valor: "semanal", rotulo: "Toda semana" },
+  { valor: "mensal", rotulo: "Todo mês" },
+] as const;
+
+const zDia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Escolha a data.");
+const zHora = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((v) => (v ? v : null))
+  .pipe(z.string().regex(/^\d{2}:\d{2}$/, "Hora inválida.").nullable());
+
+export const esquemaTarefa = z
+  .object({
+    id: zIdOpcional,
+    titulo: zTextoObrigatorio("o título", 120),
+    descricao: zTextoOpcional(1000),
+    categoria_id: zIdOpcional,
+    dia: zDia,
+    hora_inicio: zHora,
+    hora_fim: zHora,
+    prioridade: z.enum(["baixa", "media", "alta"]).default("media"),
+    status: z.enum(["a_fazer", "fazendo", "feito"]).default("a_fazer"),
+    recorrencia: z
+      .enum(["", "diaria", "semanal", "mensal"])
+      .optional()
+      .transform((v) => (v ? v : null)),
+    origem: zTextoOpcional(40),
+    origem_id: zIdOpcional,
+  })
+  .refine((t) => !t.hora_fim || (t.hora_inicio !== null && t.hora_fim >= t.hora_inicio), { path: ["hora_fim"], message: "O fim precisa ser depois do início." });
+export type DadosTarefa = z.output<typeof esquemaTarefa>;
+
+/** Converte dia + hora (fuso de São Paulo, −03:00) nos campos inicio/fim/dia_inteiro da tabela. */
+export function tarefaParaLinha(t: DadosTarefa) {
+  const dia_inteiro = !t.hora_inicio;
+  const inicio = dia_inteiro ? `${t.dia}T12:00:00-03:00` : `${t.dia}T${t.hora_inicio}:00-03:00`;
+  const fim = !dia_inteiro && t.hora_fim ? `${t.dia}T${t.hora_fim}:00-03:00` : null;
+  return {
+    titulo: t.titulo,
+    descricao: t.descricao,
+    categoria_id: t.categoria_id,
+    inicio,
+    fim,
+    dia_inteiro,
+    prioridade: t.prioridade,
+    status: t.status,
+    recorrencia: t.recorrencia,
+    origem: t.origem,
+    origem_id: t.origem_id,
+  };
+}
+
+export const esquemaEntrada = z.object({
+  documento: zTextoOpcional(80),
+  observacao: zTextoOpcional(300),
+  atualizar_custo: z.boolean().default(false),
+  itens: z
+    .array(
+      z.object({
+        variante_id: z.uuid("Escolha a peça."),
+        quantidade: z.number().int("Use números inteiros.").positive("A quantidade precisa ser maior que zero.").max(100000),
+        custo_unitario_centavos: z.number().int().nonnegative().nullable(),
+      }),
+    )
+    .min(1, "Adicione pelo menos uma peça."),
+});
+
+export const esquemaAjuste = z.object({
+  variante_id: z.uuid(),
+  saldo_contado: z.number().int("Use números inteiros.").min(0, "A contagem precisa ser zero ou mais.").max(100000),
+  observacao: zTextoOpcional(300),
+});

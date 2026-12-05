@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   Tag,
   Truck,
+  Users,
 } from "lucide-react";
 
 export type GrupoModulo = "Operação" | "Precificação e custos" | "Análise" | "Sistema";
@@ -111,6 +112,15 @@ export const MODULOS: Modulo[] = [
       "Baixa de estoque automática e margem real de cada venda",
       "Histórico de pedidos e cancelamento com estorno de estoque",
     ],
+  },
+  {
+    href: "/clientes",
+    grupo: "Operação",
+    nome: "Clientes",
+    icone: Users,
+    fase: 3,
+    descricao: "Cadastro de clientes, usado no PDV e no histórico de compras.",
+    recursos: ["Contato, Instagram, aniversário e histórico de pedidos"],
   },
   {
     href: "/tarefas",
