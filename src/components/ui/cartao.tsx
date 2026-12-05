@@ -41,7 +41,7 @@ export function CartaoKpi({ rotulo, valor, detalhe, icone: Icone, tipo, destaque
           {Icone && <Icone size={15} strokeWidth={1.6} className="text-texto-suave" aria-hidden />}
         </div>
       </div>
-      <p className={`numeros truncate font-serif text-3xl font-semibold leading-tight ${destaque === "alerta" ? "text-status-prejuizo" : "text-marrom"}`}>{valor}</p>
+      <p className={`numeros truncate font-serif text-2xl font-semibold sm:text-3xl leading-tight ${destaque === "alerta" ? "text-status-prejuizo" : "text-marrom"}`}>{valor}</p>
       {detalhe && <p className="text-xs text-texto-suave">{detalhe}</p>}
     </Cartao>
   );
