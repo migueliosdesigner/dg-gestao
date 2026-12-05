@@ -255,6 +255,7 @@ export type Database = {
           relatorio: Json
           aprovados: string[]
           criado_em: string
+          revisado_em: string | null
         }
         Insert: {
           id?: string
@@ -265,6 +266,7 @@ export type Database = {
           relatorio?: Json
           aprovados?: string[]
           criado_em?: string
+          revisado_em?: string | null
         }
         Update: {
           id?: string
@@ -275,6 +277,7 @@ export type Database = {
           relatorio?: Json
           aprovados?: string[]
           criado_em?: string
+          revisado_em?: string | null
         }
         Relationships: []
       }

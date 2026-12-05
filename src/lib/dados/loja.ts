@@ -1,5 +1,5 @@
 import "server-only";
-import { montarContextoLoja, type ContextoLoja } from "@/lib/financeiro/contexto";
+import { montarContextoLoja, type ContextoLoja, type ContextoLojaEntrada } from "@/lib/financeiro/contexto";
 import { gerarRelatorioImpacto } from "@/lib/recalculo";
 import type { ClienteSupabase } from "@/lib/supabase/sessao";
 import {
@@ -35,6 +35,8 @@ export interface DadosLoja {
   formas: LinhaFormaPagamento[];
   canais: LinhaCanal[];
   contexto: ContextoLoja;
+  /** Entradas do contexto em objetos simples (serializáveis), para recalcular no navegador. */
+  entradas: ContextoLojaEntrada;
 }
 
 /** Tudo que define o preço de qualquer peça: configurações, despesas, forma e canal padrão. */
@@ -50,13 +52,14 @@ export async function carregarLoja(supabase: ClienteSupabase): Promise<DadosLoja
   const listaFormas = checar(formas, "formas de pagamento") ?? [];
   const listaCanais = checar(canais, "canais de venda") ?? [];
 
-  const contexto = montarContextoLoja({
+  const entradas: ContextoLojaEntrada = {
     configuracao: configuracaoDeLinha(configuracao),
     despesas: despesas.map(despesaDeLinha),
     formaPadrao: formaDeLinha(escolherPadrao(listaFormas, (f) => f.ativa)),
     canalPadrao: canalDeLinha(escolherPadrao(listaCanais, (c) => c.ativo)),
-  });
-  return { configuracao, despesas, formas: listaFormas, canais: listaCanais, contexto };
+  };
+  const contexto = montarContextoLoja(entradas);
+  return { configuracao, despesas, formas: listaFormas, canais: listaCanais, contexto, entradas };
 }
 
 /**
