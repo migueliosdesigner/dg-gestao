@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.vercel/
+.env
+.env*.local
+supabase/.temp/
+supabase/.branches/
+*.log
+.DS_Store
+Thumbs.db
+~$*.xlsx

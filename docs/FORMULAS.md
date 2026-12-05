@@ -1,0 +1,88 @@
+# Fórmulas financeiras
+
+Fonte da verdade do motor em `src/lib/financeiro/`. Toda fórmula aqui tem teste com o exemplo numérico abaixo.
+
+## Convenções
+- Dinheiro em **centavos inteiros** no banco. No motor, `decimal.js`; arredondamento para centavos **só no resultado final**, meio para cima.
+- Percentuais em **decimal**: 8% = `0.08`.
+- Toda divisão valida o denominador. Denominador `<= 0` → resultado `null` e status **Dados insuficientes** (nunca `Infinity`, `NaN` ou preço negativo).
+
+## Definições
+
+| Termo | Símbolo | O que entra |
+|---|---|---|
+| Custos diretos unitários | `CD` | custo de aquisição + frete de aquisição rateado + embalagem + outros custos diretos |
+| Despesas variáveis % | `DV` | impostos sobre a venda + taxa da forma de pagamento + taxa de marketplace/canal + comissão |
+| Rateio de despesas fixas % | `RF` | despesas fixas mensais ÷ faturamento mensal de referência |
+| Margem desejada | `M` | definida por produto ou padrão da loja |
+| Preço praticado | `P` | preço real de venda (só a usuária altera) |
+
+**Faturamento de referência**: o valor informado em Configurações, ou a média real dos últimos 3 meses de vendas quando a usuária escolher "usar vendas reais". A tela sempre mostra qual fonte está em uso.
+
+**Despesas fixas mensais**: soma das despesas ativas convertidas para mês (anual ÷ 12, trimestral ÷ 3, semanal × 52 ÷ 12, única = fora do rateio).
+
+### Regras contra dupla contagem
+- Imposto entra **só** em `DV` (% sobre o preço de venda). Não somar imposto ao custo de aquisição. *(A planilha antiga aplicava imposto sobre o custo; ver `PLANILHA.md`.)*
+- Despesa fixa entra **só** via `RF`. O método alternativo "valor fixo por peça" (como na planilha) pode ser escolhido em Configurações, mas é **exclusivo**: com ele, o valor por peça entra em `CD` e `RF = 0`.
+- Uma mesma taxa não pode estar cadastrada em dois lugares (ex.: comissão no produto e no canal). O motor soma por chave de taxa e acusa duplicidade.
+
+## Fórmulas
+
+| Resultado | Fórmula |
+|---|---|
+| Preço sugerido | `CD / (1 − DV − RF − M)` |
+| Preço mínimo (lucro zero, cobre fixos) | `CD / (1 − DV − RF)` |
+| Piso de contribuição (abaixo disso cada venda dá prejuízo direto) | `CD / (1 − DV)` |
+| Markup multiplicador | `P / CD` |
+| Markup percentual | `P / CD − 1` |
+| Despesas variáveis (R$) | `P × DV` |
+| Margem de contribuição (R$) | `MC = P − CD − P × DV` (antes das despesas fixas) |
+| Margem de contribuição % | `MC / P` |
+| Rateio fixo (R$) | `P × RF` (estimativa gerencial) |
+| Lucro estimado (R$) | `MC − P × RF` |
+| Margem de lucro estimada | `Lucro estimado / P` |
+| Custo máximo de aquisição | `P × (1 − DV − RF − M) − (CD − custo de aquisição)` |
+| Ponto de equilíbrio (R$/mês) | `Despesas fixas mensais / MC% média ponderada pelas vendas` |
+| Desconto máximo mantendo margem | `1 − Preço sugerido / P` (se negativo, já está abaixo) |
+
+**Lucro estimado ≠ lucro líquido contábil.** O lucro realizado vem de pedidos (snapshot) menos despesas fixas efetivas do período, e aparece separado no dashboard e na DRE.
+
+## Status de rentabilidade
+
+Com `margem = Lucro estimado / P` e faixa de tolerância `T` (padrão 5 p.p., configurável):
+
+| Status | Condição |
+|---|---|
+| Dados insuficientes | falta `P` ou `CD`, `P <= 0`, ou algum denominador `<= 0` |
+| Prejuízo | `Lucro estimado < 0` |
+| Abaixo da margem | `0 <= margem < M` |
+| Dentro da margem | `M <= margem <= M + T` |
+| Acima da margem | `margem > M + T` |
+
+## Exemplo de referência (vira teste)
+
+Camiseta: aquisição R$ 25,00 · frete R$ 2,00 · embalagem R$ 1,50 · outros R$ 0 → **CD = R$ 28,50**
+Imposto 6% + cartão 3,5% → **DV = 0,095** · fixas R$ 3.000 ÷ faturamento R$ 20.000 → **RF = 0,15** · **M = 0,20** · **P = R$ 49,90**
+
+| Resultado | Valor exato | Arredondado |
+|---|---|---|
+| Preço sugerido | 28,50 / 0,555 = 51,35135… | **R$ 51,35** |
+| Preço mínimo | 28,50 / 0,755 = 37,74834… | **R$ 37,75** |
+| Piso de contribuição | 28,50 / 0,905 = 31,49171… | **R$ 31,49** |
+| Markup multiplicador | 1,750877… | **1,75×** (75,09%) |
+| Margem de contribuição | 49,90 − 28,50 − 4,7405 = 16,6595 | **R$ 16,66** (33,39%) |
+| Rateio fixo | 7,485 | **R$ 7,49** |
+| Lucro estimado | 9,1745 | **R$ 9,17** |
+| Margem de lucro estimada | 18,3858% | **18,39%** → **Abaixo da margem** |
+| Custo máximo de aquisição | 27,6945 − 3,50 = 24,1945 | **R$ 24,19** |
+| Ponto de equilíbrio (se toda venda fosse esta peça) | 3.000 / 0,333858 | **R$ 8.985,86** |
+
+Note que os arredondados não são somados entre si: o lucro (9,17) vem do valor exato 9,1745, não de 16,66 − 7,49.
+
+## Vendas realizadas (pedido)
+Por item, gravado no momento da venda: `preco_unitario`, `desconto`, `custo_unitario_snapshot` (CD), `taxas_snapshot` (DV detalhado), `rf_snapshot`.
+- Receita do item = `quantidade × preco_unitario − desconto`
+- CMV do item = `quantidade × custo_unitario_snapshot`
+- Variáveis do item = `receita × DV_snapshot`
+- MC do item = `receita − CMV − variáveis`
+- Resultado estimado do pedido = soma das MC − soma de `receita × rf_snapshot`
