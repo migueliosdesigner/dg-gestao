@@ -13,6 +13,8 @@ export interface ProdutoEstoqueEntrada {
   ativo: boolean;
   /** CD por peça (compra + frete + embalagem + outros); null se sem custo cadastrado. */
   custoCentavos: number | null;
+  /** Só o custo de compra (o que vem na nota); é o que a entrada de estoque pode atualizar. */
+  custoCompraCentavos?: number | null;
   precoCentavos: number | null;
 }
 

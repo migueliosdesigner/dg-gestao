@@ -53,7 +53,7 @@ function FormEntrada({ pecas, inicial, aoTerminar }: { pecas: PecaEstoque[]; ini
   const { executar, pendente } = useExecutar();
   const custoDaVariante = useMemo(() => {
     const m = new Map<string, number | null>();
-    for (const p of pecas) for (const v of p.variantes) m.set(v.variante_id, p.custoCentavos);
+    for (const p of pecas) for (const v of p.variantes) m.set(v.variante_id, p.custoCompraCentavos ?? null);
     return m;
   }, [pecas]);
   const nova = (id = ""): LinhaEntrada => ({ chave: Math.random(), variante_id: id, quantidade: "1", custo: centavosParaTexto(id ? (custoDaVariante.get(id) ?? null) : null) });
@@ -114,7 +114,7 @@ function FormEntrada({ pecas, inicial, aoTerminar }: { pecas: PecaEstoque[]; ini
               </select>
             </label>
             <Campo rotulo="Qtd." inputMode="numeric" value={l.quantidade} onChange={(e) => mudar(l.chave, "quantidade", e.target.value)} className="text-right" />
-            <CampoMoeda rotulo="Custo unit." valor={l.custo} aoMudar={(t) => mudar(l.chave, "custo", t)} />
+            <CampoMoeda rotulo="Custo de compra" valor={l.custo} aoMudar={(t) => mudar(l.chave, "custo", t)} />
             <button
               type="button"
               className="mb-1 rounded p-2 text-texto-suave hover:bg-creme hover:text-status-prejuizo disabled:opacity-30"
@@ -138,7 +138,7 @@ function FormEntrada({ pecas, inicial, aoTerminar }: { pecas: PecaEstoque[]; ini
       />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linha pt-4">
         <p className="text-sm text-texto-suave">
-          <span className="numeros font-semibold text-texto">{totalPecas}</span> peça(s) · <span className="numeros font-semibold text-texto">{formatarMoeda(totalValor)}</span> a custo
+          <span className="numeros font-semibold text-texto">{totalPecas}</span> peça(s) · <span className="numeros font-semibold text-texto">{formatarMoeda(totalValor)}</span> em compras
         </p>
         <div className="flex gap-2">
           <Botao variante="secundario" onClick={aoTerminar}>

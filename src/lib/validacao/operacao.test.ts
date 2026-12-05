@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esquemaCliente, esquemaTarefa, tarefaParaLinha } from "./operacao";
+import { esquemaCliente, esquemaTarefa, esquemaVenda, tarefaParaLinha } from "./operacao";
 
 describe("tarefa", () => {
   it("dia inteiro grava meio-dia de Brasília (não muda de dia em nenhum fuso do Brasil)", () => {
@@ -20,5 +20,22 @@ describe("cliente", () => {
   it("tira o @ do Instagram e valida UF", () => {
     expect(esquemaCliente.parse({ nome: "Ana", instagram: "@ana.moda", uf: "mg" })).toMatchObject({ instagram: "ana.moda", uf: "MG", email: null });
     expect(esquemaCliente.safeParse({ nome: "Ana", uf: "Minas" }).success).toBe(false);
+  });
+});
+
+describe("venda", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const base = { forma_pagamento_id: id, itens: [{ variante_id: id, quantidade: 2, preco_unitario_centavos: 10000, desconto_centavos: 1000 }] };
+  it("aceita e preenche padrões", () => {
+    expect(esquemaVenda.parse(base)).toMatchObject({ canal_id: null, cliente_id: null, desconto_pedido_centavos: 0, permitir_estoque_negativo: false });
+  });
+  it("recusa desconto do pedido maior que o total (190,00)", () => {
+    expect(esquemaVenda.safeParse({ ...base, desconto_pedido_centavos: 19000 }).success).toBe(true);
+    expect(esquemaVenda.safeParse({ ...base, desconto_pedido_centavos: 19001 }).success).toBe(false);
+  });
+  it("recusa desconto do item maior que o item, carrinho vazio e sem forma", () => {
+    expect(esquemaVenda.safeParse({ ...base, itens: [{ ...base.itens[0], desconto_centavos: 20001 }] }).success).toBe(false);
+    expect(esquemaVenda.safeParse({ ...base, itens: [] }).success).toBe(false);
+    expect(esquemaVenda.safeParse({ itens: base.itens }).success).toBe(false);
   });
 });

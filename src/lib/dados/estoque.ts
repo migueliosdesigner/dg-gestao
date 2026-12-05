@@ -65,6 +65,7 @@ export async function carregarEstoque(supabase: ClienteSupabase): Promise<DadosE
         foto: p.imagem_url ? (fotos.get(p.imagem_url) ?? null) : null,
         ativo: p.ativo,
         custoCentavos: cd === null ? null : cd.toNumber(),
+        custoCompraCentavos: p.custo_aquisicao_centavos === null ? null : Number(p.custo_aquisicao_centavos),
         precoCentavos: p.preco_praticado_centavos === null ? null : Number(p.preco_praticado_centavos),
       };
     }),

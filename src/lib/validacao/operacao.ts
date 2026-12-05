@@ -105,3 +105,30 @@ export const esquemaAjuste = z.object({
   saldo_contado: z.number().int("Use números inteiros.").min(0, "A contagem precisa ser zero ou mais.").max(100000),
   observacao: zTextoOpcional(300),
 });
+
+export const esquemaVenda = z
+  .object({
+    forma_pagamento_id: z.uuid("Escolha a forma de pagamento."),
+    canal_id: z.uuid().nullable().default(null),
+    cliente_id: z.uuid().nullable().default(null),
+    desconto_pedido_centavos: z.number().int().nonnegative("O desconto não pode ser negativo.").default(0),
+    permitir_estoque_negativo: z.boolean().default(false),
+    observacoes: zTextoOpcional(500),
+    itens: z
+      .array(
+        z
+          .object({
+            variante_id: z.uuid(),
+            quantidade: z.number().int("Use números inteiros.").positive("A quantidade precisa ser maior que zero.").max(10000),
+            preco_unitario_centavos: z.number().int().nonnegative("O preço não pode ser negativo."),
+            desconto_centavos: z.number().int().nonnegative("O desconto não pode ser negativo.").default(0),
+          })
+          .refine((i) => i.desconto_centavos <= i.quantidade * i.preco_unitario_centavos, { message: "O desconto de uma peça é maior que o valor dela.", path: ["desconto_centavos"] }),
+      )
+      .min(1, "O carrinho está vazio."),
+  })
+  .refine((v) => v.desconto_pedido_centavos <= v.itens.reduce((t, i) => t + i.quantidade * i.preco_unitario_centavos - i.desconto_centavos, 0), {
+    message: "O desconto do pedido é maior que o total.",
+    path: ["desconto_pedido_centavos"],
+  });
+export type DadosVenda = z.output<typeof esquemaVenda>;

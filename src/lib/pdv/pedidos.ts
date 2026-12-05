@@ -1,4 +1,6 @@
 /** Totais de pedidos gravados (a partir dos snapshots), para listas de pedidos e clientes. */
+import { dec } from "@/lib/financeiro/decimal";
+import { calcularPedido } from "@/lib/financeiro/vendas";
 
 export interface ItemGravado {
   quantidade: number;
@@ -44,4 +46,37 @@ export function resumirPorCliente(pedidos: readonly PedidoGravado[]): Map<string
   }
   for (const r of mapa.values()) r.ticketMedioCentavos = r.pedidos ? Math.round(r.totalCentavos / r.pedidos) : null;
   return mapa;
+}
+
+export interface SnapshotPedido {
+  desconto_pedido_centavos: number;
+  taxa_pagamento_snapshot: number;
+  taxa_fixa_pagamento_snapshot_centavos: number;
+  taxa_canal_snapshot: number;
+  comissao_snapshot: number;
+  imposto_snapshot: number;
+  rf_snapshot: number;
+}
+
+export interface ItemSnapshot extends ItemGravado {
+  custo_unitario_snapshot_centavos: number;
+  fixo_por_peca_snapshot_centavos: number;
+}
+
+/** Resultado realizado de um pedido gravado, só com os snapshots (nunca com o cadastro de hoje). */
+export function calcularPedidoGravado(p: SnapshotPedido, itens: readonly ItemSnapshot[]) {
+  const dv = dec(p.imposto_snapshot).plus(p.taxa_pagamento_snapshot).plus(p.taxa_canal_snapshot).plus(p.comissao_snapshot).toNumber();
+  const r = calcularPedido(
+    itens.map((i) => ({
+      quantidade: i.quantidade,
+      precoUnitarioCentavos: i.preco_unitario_centavos,
+      descontoCentavos: i.desconto_centavos,
+      custoUnitarioSnapshotCentavos: i.custo_unitario_snapshot_centavos,
+      dvSnapshot: dv,
+      rfSnapshot: p.rf_snapshot,
+      fixoPorPecaSnapshotCentavos: i.fixo_por_peca_snapshot_centavos,
+    })),
+    { descontoPedidoCentavos: p.desconto_pedido_centavos, taxaFixaPagamentoCentavos: p.taxa_fixa_pagamento_snapshot_centavos },
+  );
+  return { ...r, dv };
 }

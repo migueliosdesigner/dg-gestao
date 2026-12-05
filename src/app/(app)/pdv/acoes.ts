@@ -1,0 +1,43 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { traduzirErroBanco, type ResultadoAcao } from "@/lib/acoes";
+import { ERRO_SESSAO, sessaoDaAcao } from "@/lib/supabase/sessao";
+import { esquemaVenda } from "@/lib/validacao/operacao";
+
+function revalidar() {
+  for (const r of ["/pdv", "/pdv/pedidos", "/estoque", "/clientes", "/dashboard"]) revalidatePath(r);
+}
+
+export async function confirmarVenda(dados: unknown): Promise<ResultadoAcao<{ id: string; numero: number | null }>> {
+  const v = esquemaVenda.safeParse(dados);
+  if (!v.success) return { ok: false, erro: v.error.issues[0]?.message ?? "Confira a venda." };
+  const sessao = await sessaoDaAcao();
+  if (!sessao) return ERRO_SESSAO;
+  const d = v.data;
+  const { data: id, error } = await sessao.supabase.rpc("registrar_venda", {
+    p_itens: d.itens,
+    p_forma_pagamento_id: d.forma_pagamento_id,
+    p_canal_id: d.canal_id ?? undefined,
+    p_cliente_id: d.cliente_id ?? undefined,
+    p_desconto_pedido_centavos: d.desconto_pedido_centavos,
+    p_permitir_estoque_negativo: d.permitir_estoque_negativo,
+    p_observacoes: d.observacoes ?? undefined,
+  });
+  if (error || !id) return { ok: false, erro: traduzirErroBanco(error) };
+  const { data: pedido } = await sessao.supabase.from("pedidos").select("numero").eq("id", id).maybeSingle();
+  revalidar();
+  const numero = pedido ? Number(pedido.numero) : null;
+  return { ok: true, mensagem: numero ? `Venda nº ${numero} registrada.` : "Venda registrada.", dados: { id, numero } };
+}
+
+export async function cancelarPedido(id: string, motivo: string): Promise<ResultadoAcao> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, erro: "Pedido inválido." };
+  const sessao = await sessaoDaAcao();
+  if (!sessao) return ERRO_SESSAO;
+  const { error } = await sessao.supabase.rpc("cancelar_pedido", { p_pedido_id: id, p_motivo: motivo.trim().slice(0, 300) || undefined });
+  if (error) return { ok: false, erro: traduzirErroBanco(error) };
+  revalidar();
+  revalidatePath(`/pdv/pedidos/${id}`);
+  return { ok: true, mensagem: "Pedido cancelado. As peças voltaram para o estoque." };
+}
