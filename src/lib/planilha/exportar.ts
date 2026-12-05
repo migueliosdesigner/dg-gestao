@@ -5,6 +5,8 @@
  */
 import * as XLSX from "xlsx";
 import { situacaoEstoque } from "@/lib/estoque/situacao";
+import { nomeDoMes } from "@/lib/relatorios/periodo";
+import type { AnalisePlanilha } from "./analise";
 
 export interface ProdutoExportado {
   sku: string;
@@ -88,6 +90,8 @@ export interface DadosExportacao {
   vendas: ItemVendaExportado[];
   fornecedores: CadastroExportado[];
   clientes: CadastroExportado[];
+  /** Abas de análise (Painel de Vendas, DRE, Dashboard Executivo, Curva ABC, Metas, Giro Estoque, Alertas). */
+  analise?: AnalisePlanilha;
 }
 
 const MOEDA = '"R$" #,##0.00';
@@ -96,7 +100,7 @@ const DATA = "dd/mm/yyyy";
 const reais = (c: number | null | undefined) => (c === null || c === undefined ? null : c / 100);
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
-type Celula = string | number | boolean | Date | null | { f: string; v: number | string; z?: string };
+type Celula = string | number | boolean | Date | null | { f?: string; v: number | string; z?: string };
 
 /** Data no fuso de São Paulo, como data "pura" do Excel (sem hora deslocada). */
 export function dataExcel(iso: string): Date {
@@ -168,7 +172,11 @@ function aba(titulo: string, cabecalho: string[], linhas: Celula[][], formatos: 
       maxCol = Math.max(maxCol, c);
       const ref = XLSX.utils.encode_cell({ r, c });
       let cel: XLSX.CellObject;
-      if (typeof valor === "object" && !(valor instanceof Date)) cel = { t: typeof valor.v === "number" ? "n" : "s", v: valor.v, f: valor.f, z: valor.z };
+      if (typeof valor === "object" && !(valor instanceof Date)) {
+        cel = { t: typeof valor.v === "number" ? "n" : "s", v: valor.v };
+        if (valor.f) cel.f = valor.f;
+        if (valor.z) cel.z = valor.z;
+      }
       else if (valor instanceof Date) cel = { t: "d", v: valor, z: DATA };
       else if (typeof valor === "number") cel = { t: "n", v: valor };
       else if (typeof valor === "boolean") cel = { t: "b", v: valor };
@@ -181,6 +189,244 @@ function aba(titulo: string, cabecalho: string[], linhas: Celula[][], formatos: 
   ws["!cols"] = larguras.map((wch) => ({ wch }));
   ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 2, c: 0 }, e: { r: Math.max(aoa.length - 1, 3), c: cabecalho.length - 1 } }) };
   return ws;
+}
+
+/** Aba livre (painéis): sem filtro, cada célula com seu formato. Linha 1 = título. */
+function quadro(aoa: Celula[][], larguras: number[]): XLSX.WorkSheet {
+  const ws: XLSX.WorkSheet = {};
+  let maxCol = 0;
+  aoa.forEach((linha, r) => {
+    linha.forEach((valor, c) => {
+      if (valor === null || valor === undefined || valor === "") return;
+      maxCol = Math.max(maxCol, c);
+      const ref = XLSX.utils.encode_cell({ r, c });
+      if (typeof valor === "object" && !(valor instanceof Date)) {
+        const cel: XLSX.CellObject = { t: typeof valor.v === "number" ? "n" : "s", v: valor.v };
+        if (valor.f) cel.f = valor.f;
+        if (valor.z) cel.z = valor.z;
+        ws[ref] = cel;
+      } else if (valor instanceof Date) ws[ref] = { t: "d", v: valor, z: DATA };
+      else if (typeof valor === "number") ws[ref] = { t: "n", v: valor };
+      else if (typeof valor === "boolean") ws[ref] = { t: "b", v: valor };
+      else ws[ref] = { t: "s", v: valor };
+    });
+  });
+  ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(aoa.length - 1, 0), c: maxCol } });
+  ws["!cols"] = larguras.map((wch) => ({ wch }));
+  return ws;
+}
+
+/** Centavos → célula em reais com formato de moeda (vazia se não houver valor). */
+const moeda = (c: number | null | undefined): Celula => (c === null || c === undefined ? null : { v: c / 100, z: MOEDA });
+/** Fração → célula em % (vazia se não houver valor). */
+const pct = (x: number | null | undefined): Celula => (x === null || x === undefined || !Number.isFinite(x) ? null : { v: x, z: PCT });
+const diaBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+const dataDoDia = (dia: string) => new Date(Date.UTC(+dia.slice(0, 4), +dia.slice(5, 7) - 1, +dia.slice(8, 10)));
+
+/** Compras de mercadoria por mês ("AAAA-MM"): entradas manuais de estoque × custo unitário informado. */
+export function comprasPorMes(movimentos: readonly MovimentoExportado[]): Map<string, number> {
+  const mapa = new Map<string, number>();
+  for (const m of movimentos) {
+    if (m.pedido_id !== null || m.tipo !== "entrada" || m.quantidade <= 0 || m.custoUnitarioCentavos === null) continue;
+    const mes = dataExcel(m.data).toISOString().slice(0, 7);
+    mapa.set(mes, (mapa.get(mes) ?? 0) + m.quantidade * m.custoUnitarioCentavos);
+  }
+  return mapa;
+}
+
+/** Total vendido por modalidade (aba Vendas): todos os tempos e só o mês `mes`. */
+export function vendasPorModalidade(vendas: readonly ItemVendaExportado[], mes: string) {
+  const mapa = new Map<string, { total: number; mes: number }>();
+  for (const v of vendas) {
+    const nome = v.modalidade ?? "Sem forma";
+    const valor = v.quantidade * v.precoCentavos - v.descontoCentavos;
+    const a = mapa.get(nome) ?? { total: 0, mes: 0 };
+    a.total += valor;
+    if (dataExcel(v.data).toISOString().slice(0, 7) === mes) a.mes += valor;
+    mapa.set(nome, a);
+  }
+  return [...mapa.entries()].map(([nome, a]) => ({ nome, ...a })).sort((x, y) => y.total - x.total || x.nome.localeCompare(y.nome, "pt-BR"));
+}
+
+function abasDeAnalise(wb: XLSX.WorkBook, d: DadosExportacao, a: AnalisePlanilha, valorEstoqueCentavos: number) {
+  const p = a.painel;
+  const mesAtual = nomeDoMes(a.mes);
+  const parcial = `${mesAtual} (até ${diaBR(a.hoje)})`;
+  const nota = `Valores calculados pelo sistema em ${diaBR(a.hoje)}, com o que foi gravado em cada venda concluída.`;
+
+  // Painel de Vendas
+  const modalidades = vendasPorModalidade(d.vendas, a.mes);
+  const pv: Celula[][] = [
+    ["PAINEL DE VENDAS"],
+    [nota],
+    ["Indicador", "Resultado", "Pedidos", "Peças"],
+    ["Vendas de hoje", moeda(a.periodos.hoje.receita), a.periodos.hoje.pedidos, a.periodos.hoje.pecas],
+    ["Vendas da semana", moeda(a.periodos.semana.receita), a.periodos.semana.pedidos, a.periodos.semana.pecas],
+    ["Vendas do mês", moeda(a.periodos.mes.receita), a.periodos.mes.pedidos, a.periodos.mes.pecas],
+    ["Vendas do ano", moeda(a.periodos.ano.receita), a.periodos.ano.pedidos, a.periodos.ano.pecas],
+    ["Ticket médio (mês)", moeda(a.periodos.mes.ticketMedio)],
+    [],
+    ["Modalidade", "Total vendido", "Vendido no mês"],
+    ...modalidades.map((m): Celula[] => [m.nome, moeda(m.total), moeda(m.mes)]),
+  ];
+  if (modalidades.length === 0) pv.push(["Nenhuma venda registrada"]);
+  pv.push([]);
+  pv.push(["Realizado do mês", "Projetado do mês", "Meta do mês", "Atingimento", "Falta para a meta", "Precisa vender por dia", "Ponto de equilíbrio", "Falta para o equilíbrio"]);
+  pv.push([moeda(p.atual.receita), moeda(p.progresso.projecaoCentavos), moeda(p.progresso.metaCentavos), pct(p.progresso.progressoMeta), moeda(p.progresso.faltaMetaCentavos), moeda(p.progresso.ritmoMetaDiaCentavos), moeda(p.progresso.pontoEquilibrioCentavos), moeda(p.progresso.faltaPECentavos)]);
+  pv.push([]);
+  pv.push(["Semana: de segunda-feira até hoje. Valores das vendas já com desconto. Projetado: realizado ÷ dias passados × dias do mês."]);
+  if (p.progresso.pontoEquilibrioCentavos !== null)
+    pv.push([`Ponto de equilíbrio: despesas do mês ÷ margem de contribuição ${p.fonteMC === "tres_meses" ? "dos 3 meses anteriores (o mês ainda não tem venda)" : "do mês"} (${((p.mcUsada ?? 0) * 100).toFixed(2).replace(".", ",")}%).`]);
+  else pv.push(["Ponto de equilíbrio: sem vendas recentes para saber a margem de contribuição."]);
+  if (p.progresso.metaCentavos === null) pv.push(["Meta do mês: não cadastrada (cadastre no Dashboard)."]);
+  XLSX.utils.book_append_sheet(wb, quadro(pv, [24, 16, 16, 13, 16, 18, 17, 19]), "Painel de Vendas");
+
+  // DRE (um mês por coluna)
+  const compras = comprasPorMes(d.movimentos);
+  const metaDoMes = new Map(a.metas.map((m) => [m.mes, m.metaCentavos]));
+  const cols = a.dres;
+  const linhaDRE = (rotulo: string, f: (x: (typeof cols)[number]) => Celula): Celula[] => [rotulo, ...cols.map(f)];
+  const neg = (c: number) => moeda(c === 0 ? 0 : -c);
+  const dre: Celula[][] = [
+    ["DRE SIMPLIFICADA"],
+    [`${nota} Mês atual parcial (até ${diaBR(a.hoje)}).`],
+    ["Indicador", ...cols.map((x) => nomeDoMes(x.mes, true) + (x.mes === a.mes ? "*" : ""))],
+    linhaDRE("Receita Bruta", (x) => moeda(x.vendas.receitaBruta)),
+    linhaDRE("(−) Descontos", (x) => neg(x.vendas.descontos)),
+    linhaDRE("Receita líquida de vendas", (x) => moeda(x.vendas.receita)),
+    linhaDRE("(−) Impostos", (x) => neg(x.vendas.impostos)),
+    linhaDRE("(−) Taxas de pagamento e canal", (x) => neg(x.vendas.taxas)),
+    linhaDRE("(−) Custo das peças vendidas", (x) => neg(x.vendas.cmv)),
+    linhaDRE("Margem de contribuição", (x) => moeda(x.vendas.margemContribuicao)),
+    linhaDRE("Margem de contribuição (%)", (x) => pct(x.vendas.receita > 0 ? x.vendas.mcPercentual : null)),
+    linhaDRE("(−) Despesas fixas", (x) => neg(x.despesas.fixas)),
+    linhaDRE("(−) Outras despesas", (x) => neg(x.despesas.outras)),
+    linhaDRE("Resultado do mês", (x) => moeda(x.resultado)),
+    linhaDRE("Resultado (%)", (x) => pct(x.resultadoPercentual)),
+    [],
+    linhaDRE("Pedidos", (x) => x.vendas.pedidos),
+    linhaDRE("Peças vendidas", (x) => x.vendas.pecas),
+    linhaDRE("Ticket médio", (x) => moeda(x.vendas.ticketMedio)),
+    linhaDRE("Meta Mensal", (x) => moeda(metaDoMes.get(x.mes) ?? null)),
+    linhaDRE("Resultado x Meta (faturamento ÷ meta)", (x) => {
+      const m = metaDoMes.get(x.mes);
+      return m ? pct(x.vendas.receita / m) : null;
+    }),
+    linhaDRE("Compras de mercadoria (entradas)", (x) => moeda(compras.get(x.mes) ?? 0)),
+    [],
+    ["Estoque atual (a custo)", moeda(valorEstoqueCentavos)],
+    [],
+    ["* mês atual, ainda em andamento. Compras não entram no resultado: o custo entra quando a peça é vendida (custo das peças vendidas)."],
+  ];
+  XLSX.utils.book_append_sheet(wb, quadro(dre, [38, ...cols.map(() => 13)]), "DRE");
+
+  // Dashboard Executivo (mês atual, como o Dashboard do sistema)
+  const top = p.maisLucrativos;
+  const pior = p.menosLucrativos;
+  const indicadores: [string, Celula][] = [
+    ["Faturamento do mês", moeda(p.atual.receita)],
+    ["Resultado do mês", moeda(p.dre.resultado)],
+    ["Margem de contribuição do mês", moeda(p.atual.margemContribuicao)],
+    ["Estoque (a custo)", moeda(valorEstoqueCentavos)],
+    ["Meta", moeda(p.progresso.metaCentavos)],
+    ["Atingimento", pct(p.progresso.progressoMeta)],
+    ["Produtos Cadastrados (ativos)", a.produtosAtivos],
+    ["Ticket Médio do mês", moeda(p.atual.ticketMedio)],
+    ["Peças vendidas no mês", p.atual.pecas],
+    ["Faturamento do mês anterior", moeda(p.anterior.receita)],
+    ["Variação sobre o mês anterior", pct(p.variacaoReceita)],
+    ["Valor parado (60+ dias sem vender)", moeda(p.valorParadoCentavos)],
+  ];
+  const linhasDash = Math.max(indicadores.length, 5);
+  const dash: Celula[][] = [["DASHBOARD EXECUTIVO"], [`Mês: ${parcial}. ${nota}`], ["Indicador", "Valor", null, "TOP 5 RENTÁVEIS", "Lucro", null, "MENOR RENTABILIDADE", "Lucro"]];
+  for (let k = 0; k < linhasDash; k++) {
+    const ind = indicadores[k];
+    const t = top[k];
+    const w = pior[k];
+    dash.push([
+      ind?.[0] ?? null,
+      ind?.[1] ?? null,
+      null,
+      t ? t.nome : k === 0 ? "Nenhum produto com lucro no mês" : null,
+      t ? moeda(t.resultado) : null,
+      null,
+      w ? w.nome : k === 0 ? "Nenhum produto com prejuízo no mês" : null,
+      w ? moeda(w.resultado) : null,
+    ]);
+  }
+  dash.push([], ["Lucro dos produtos: resultado das vendas do mês (margem de contribuição − parte das despesas fixas gravada em cada venda)."]);
+  XLSX.utils.book_append_sheet(wb, quadro(dash, [34, 16, 3, 34, 13, 3, 34, 13]), "Dashboard Executivo");
+
+  // Curva ABC (12 meses, por faturamento)
+  const obs = { A: "Alta importância", B: "Média importância", C: "Baixa importância" } as const;
+  XLSX.utils.book_append_sheet(
+    wb,
+    aba(
+      "CURVA ABC",
+      ["Produto", "Faturamento", "% Part.", "Acum.", "Classe", "Obs", "Peças vendidas", "Resultado"],
+      a.abc.linhas.map((l) => [l.item.nome, l.valor / 100, l.participacao, l.acumulado, l.classe, obs[l.classe], l.item.pecas, l.item.resultado / 100]),
+      { 1: MOEDA, 2: PCT, 3: PCT, 7: MOEDA },
+      [36, 14, 9, 9, 7, 18, 10, 13],
+      [`Faturamento de ${diaBR(a.abc.de)} a ${diaBR(a.abc.ate)}. A: até 80% acumulado; B: até 95%; C: o restante (o primeiro produto é sempre A).`],
+    ),
+    "Curva ABC",
+  );
+
+  // Metas
+  XLSX.utils.book_append_sheet(
+    wb,
+    aba(
+      "METAS COMERCIAIS",
+      ["Mês", "Meta de faturamento", "Realizado", "Atingimento", "Falta para a meta", "Meta de peças", "Peças vendidas", "Observações"],
+      a.metas.map((m) => [nomeDoMes(m.mes) + (m.mes === a.mes ? " (em andamento)" : ""), reais(m.metaCentavos), m.realizadoCentavos / 100, m.atingimento, reais(m.faltaCentavos), m.metaPecas, m.pecasVendidas, m.observacoes]),
+      { 1: MOEDA, 2: MOEDA, 3: PCT, 4: MOEDA },
+      [26, 16, 14, 11, 14, 11, 11, 30],
+      ["Metas cadastradas no Dashboard. Realizado = faturamento das vendas concluídas (com desconto)."],
+    ),
+    "Metas",
+  );
+
+  // Giro Estoque (90 dias)
+  XLSX.utils.book_append_sheet(
+    wb,
+    aba(
+      "GIRO DE ESTOQUE",
+      ["Código", "Produto", "Categoria", "Saldo atual", "Vendidas (90 dias)", "Estoque inicial", "Estoque médio", "Giro (vezes)", "Cobertura (dias)", "Última venda", "Dias sem vender", "Situação", "Valor em estoque"],
+      a.giro.map((g) => [
+        g.sku,
+        g.nome,
+        g.categoria,
+        g.saldo,
+        g.vendidas,
+        g.estoqueInicial,
+        g.estoqueMedio,
+        g.giro === null ? null : Math.round(g.giro * 100) / 100,
+        g.coberturaDias === null ? null : Math.round(g.coberturaDias),
+        g.ultimaVenda ? dataDoDia(g.ultimaVenda) : null,
+        g.diasParado,
+        g.parada ? "PARADA" : g.saldo <= 0 ? "SEM ESTOQUE" : "OK",
+        reais((g.custoCentavos ?? 0) * Math.max(0, g.saldo)),
+      ]),
+      { 12: MOEDA },
+      [12, 32, 14, 9, 11, 10, 10, 9, 10, 11, 10, 12, 14],
+      [`Produtos ativos, nos 90 dias até ${diaBR(a.hoje)}. Giro = vendidas ÷ estoque médio. Parada = tem estoque e está há 60 dias ou mais sem vender.`],
+    ),
+    "Giro Estoque",
+  );
+
+  // Alertas
+  XLSX.utils.book_append_sheet(
+    wb,
+    aba(
+      "ALERTAS",
+      ["Tipo", "Código", "Item", "Detalhe"],
+      a.alertas.length ? a.alertas.map((x) => [x.tipo, x.codigo, x.item, x.detalhe]) : [["Nenhum alerta", null, null, null]],
+      {},
+      [20, 16, 40, 52],
+      [`Situação em ${diaBR(a.hoje)}, a mesma do Dashboard.`],
+    ),
+    "Alertas",
+  );
 }
 
 export function montarPlanilha(d: DadosExportacao): XLSX.WorkBook {
@@ -302,6 +548,8 @@ export function montarPlanilha(d: DadosExportacao): XLSX.WorkBook {
     "Clientes",
   );
 
+  if (d.analise) abasDeAnalise(wb, d, d.analise, estoque.reduce((t, e) => t + e.valorCentavos, 0));
+
   const geradoEm = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(d.geradoEm);
   const leia = XLSX.utils.aoa_to_sheet([
     [`${d.nomeLoja}: planilha exportada do DG Gestão`],
@@ -316,6 +564,18 @@ export function montarPlanilha(d: DadosExportacao): XLSX.WorkBook {
     ["Estoque: uma linha por cor e tamanho (código = SKU da variante). Ajustes de contagem aparecem em Mov. Estoque como Entrada ou Saída."],
     ["Vendas: só pedidos concluídos. O desconto do pedido foi repartido entre as peças. Vendedor = canal de venda."],
     ["A planilha original usa a coluna 12 (custo base) como preço unitário em Vendas; aqui o preço é o realmente cobrado."],
+    ...(d.analise
+      ? [
+          [],
+          ["Abas de análise (calculadas pelo sistema na data da exportação; na planilha original eram números de exemplo)"],
+          ["Painel de Vendas: hoje, semana (segunda a hoje), mês e ano; total por modalidade; realizado, projetado, meta e ponto de equilíbrio do mês."],
+          ["DRE: um mês por coluna, do primeiro mês com venda nos últimos 12 até o atual. Resultado = margem de contribuição − despesas do mês."],
+          ["Dashboard Executivo: indicadores do mês atual e os produtos que mais e menos deram lucro no mês."],
+          ["Curva ABC: faturamento dos últimos 12 meses. O exemplo da planilha original marcava 96% acumulado como B; aqui B vai até 95%."],
+          ["Metas: metas cadastradas no Dashboard e o realizado de cada mês. Giro Estoque: últimos 90 dias. Alertas: os mesmos do Dashboard."],
+          ["Estas abas são valores, não fórmulas: mudar as abas de cadastro não muda estas abas. Exporte de novo para atualizar."],
+        ]
+      : []),
   ]);
   leia["!cols"] = [{ wch: 120 }];
   XLSX.utils.book_append_sheet(wb, leia, "Exportação");

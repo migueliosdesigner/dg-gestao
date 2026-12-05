@@ -5,6 +5,9 @@ import { precificarProduto } from "@/lib/financeiro/contexto";
 import { ROTULO_STATUS } from "@/lib/financeiro/status";
 import { repartirDesconto, type DadosExportacao, type ItemVendaExportado, type MovimentoExportado } from "@/lib/planilha/exportar";
 import type { ClienteSupabase } from "@/lib/supabase/sessao";
+import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
+import { inicioDosDadosDaPlanilha, montarAnalisePlanilha } from "@/lib/planilha/analise";
+import { carregarAnalise, carregarExtrasPainel } from "./analise";
 import { buscarTodas, exigir } from "./consultas";
 import { carregarLoja } from "./loja";
 import { produtoParaPrecificar } from "./mapeadores";
@@ -13,7 +16,8 @@ import { listarProdutos } from "./produtos";
 const n = (v: number | string | null) => (v === null ? null : Number(v));
 
 export async function carregarDadosExportacao(supabase: ClienteSupabase): Promise<DadosExportacao> {
-  const [loja, produtos, saldos, movs, pedidos, fornecedores, clientes] = await Promise.all([
+  const hoje = diaEmSaoPaulo(new Date());
+  const [loja, produtos, saldos, movs, pedidos, fornecedores, clientes, dadosAnalise, extras] = await Promise.all([
     carregarLoja(supabase),
     listarProdutos(supabase),
     supabase.from("estoque_saldos").select("variante_id, produto_id, sku, tamanho, cor, estoque_minimo").order("sku").then((r) => exigir(r, "estoque")),
@@ -40,6 +44,8 @@ export async function carregarDadosExportacao(supabase: ClienteSupabase): Promis
     ),
     supabase.from("fornecedores").select("*").order("nome").then((r) => exigir(r, "fornecedores")),
     supabase.from("clientes").select("*").order("nome").then((r) => exigir(r, "clientes")),
+    carregarAnalise(supabase, { desde: inicioDosDadosDaPlanilha(hoje) }),
+    carregarExtrasPainel(supabase),
   ]);
   const ctx = loja.contexto;
   const cfg = ctx.configuracao;
@@ -126,6 +132,7 @@ export async function carregarDadosExportacao(supabase: ClienteSupabase): Promis
       }),
     ),
     vendas,
+    analise: montarAnalisePlanilha({ ...dadosAnalise, ...extras }),
     fornecedores: fornecedores.map((f) => ({
       codigo: f.codigo,
       nome: f.nome,

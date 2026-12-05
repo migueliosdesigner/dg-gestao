@@ -222,3 +222,20 @@ export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde
     entradas: loja.entradas,
   };
 }
+
+/** O que o dashboard usa além dos números: aniversários, tarefas abertas e sugestões de reajuste sem revisão. */
+export async function carregarExtrasPainel(supabase: ClienteSupabase) {
+  const [clientes, tarefas, reajustesPendentes] = await Promise.all([
+    supabase.from("clientes").select("id, nome, data_nascimento, ativo").not("data_nascimento", "is", null).then((r) => exigir(r, "clientes")),
+    supabase.from("tarefas").select("id, titulo, status, inicio, fim").neq("status", "feito").then((r) => exigir(r, "tarefas")),
+    supabase
+      .from("eventos_recalculo")
+      .select("id", { count: "exact", head: true })
+      .is("revisado_em", null)
+      .then((r) => {
+        if (r.error) exigir(r, "reajustes pendentes");
+        return r.count ?? 0;
+      }),
+  ]);
+  return { clientes, tarefas, reajustesPendentes };
+}

@@ -36,9 +36,21 @@ export const DIAS_GIRO_PAINEL = 90;
 /** Primeiro dia que o painel precisa de pedidos: 5 meses antes do mês e 90 dias antes de hoje. */
 export function inicioDosDadosDoPainel(mes: string, hoje: string): string {
   const seisMeses = `${deslocarMes(mes, -5)}-01`;
-  const t = Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1, +hoje.slice(8, 10)) - (DIAS_GIRO_PAINEL - 1) * 86400000;
-  const giro = new Date(t).toISOString().slice(0, 10);
+  const giro = inicioDoGiro(hoje);
   return seisMeses < giro ? seisMeses : giro;
+}
+
+/** Primeiro dia do giro do painel: 90 dias até hoje, contando hoje. */
+export function inicioDoGiro(hoje: string): string {
+  return new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1, +hoje.slice(8, 10)) - (DIAS_GIRO_PAINEL - 1) * 86400000).toISOString().slice(0, 10);
+}
+
+/** Giro dos produtos ativos nos últimos 90 dias até hoje (independe do mês escolhido). */
+export function giroDoPainel(e: Pick<EntradaPainel, "hoje" | "pedidos" | "produtos" | "movimentos" | "ultimaVenda">): LinhaGiro[] {
+  const deGiro = inicioDoGiro(e.hoje);
+  const vendidas = new Map(agruparVendas(noPeriodo(e.pedidos, deGiro, e.hoje), (_p, i) => (i.produto_id ? { chave: i.produto_id, nome: i.descricao } : null)).map((g) => [g.chave, g.pecas]));
+  const vendas = new Map(e.produtos.map((p) => [p.id, { pecas: vendidas.get(p.id) ?? 0, ultimaVenda: e.ultimaVenda[p.id] ?? null }]));
+  return analisarGiro({ produtos: e.produtos.filter((p) => p.ativo), movimentos: e.movimentos, vendas, de: deGiro, hoje: e.hoje });
 }
 
 export interface Painel {
@@ -103,11 +115,7 @@ export function montarPainel(e: EntradaPainel): Painel {
   const fimSerie = e.mes === e.hoje.slice(0, 7) ? e.hoje : ate;
   const porProduto = agruparVendas(doMes, (_p, i) => ({ chave: i.produto_id ?? i.variante_id, nome: i.descricao }));
 
-  // Giro e peças paradas: últimos 90 dias até hoje (independe do mês escolhido).
-  const deGiro = new Date(Date.UTC(+e.hoje.slice(0, 4), +e.hoje.slice(5, 7) - 1, +e.hoje.slice(8, 10)) - (DIAS_GIRO_PAINEL - 1) * 86400000).toISOString().slice(0, 10);
-  const vendidas90 = agruparVendas(noPeriodo(e.pedidos, deGiro, e.hoje), (_p, i) => (i.produto_id ? { chave: i.produto_id, nome: i.descricao } : null));
-  const vendas = new Map(e.produtos.map((p) => [p.id, { pecas: vendidas90.find((g) => g.chave === p.id)?.pecas ?? 0, ultimaVenda: e.ultimaVenda[p.id] ?? null }]));
-  const giro = analisarGiro({ produtos: e.produtos.filter((p) => p.ativo), movimentos: e.movimentos, vendas, de: deGiro, hoje: e.hoje });
+  const giro = giroDoPainel(e);
   const paradas = giro.filter((g) => g.parada).sort((a, b) => b.valorParadoCentavos - a.valorParadoCentavos || (b.diasParado ?? 0) - (a.diasParado ?? 0));
 
   const ativos = new Set(e.produtos.filter((p) => p.ativo).map((p) => p.id));
