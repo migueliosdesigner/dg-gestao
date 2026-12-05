@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+/* Tema escuro controlado pela classe .escuro no <html> (ver TemaScript). */
+@custom-variant dark (&:where(.escuro, .escuro *));
+
+/* ---------------------------------------------------------------
+   Tokens da identidade DG (docs/DESIGN.md)
+   --------------------------------------------------------------- */
+:root {
+  --marrom: #3e2016;
+  --creme: #f3e8dc;
+  --papel: #fcfaf6;
+  --caramelo: #c9a27e;
+  --texto: #3e2016;
+  --texto-suave: #7a6458;
+  --linha: #e6d9cb;
+
+  /* Sidebar: sempre marrom com texto creme, como no editor do catálogo */
+  --sidebar: #3e2016;
+  --sidebar-texto: #f3e8dc;
+  --sidebar-suave: #c9b3a2;
+  --sidebar-ativo: #ecd6c2;
+  --sidebar-ativo-texto: #3e2016;
+  --sidebar-linha: rgb(243 232 220 / 0.18);
+
+  /* Campo calculado: fundo levemente creme */
+  --calculado: #f7efe5;
+
+  /* Status de rentabilidade (sempre com ícone + texto) */
+  --status-prejuizo: #a23b2a;
+  --status-abaixo: #c08a2e;
+  --status-dentro: #4f7a4a;
+  --status-acima: #2f6b6b;
+  --status-insuficiente: #8c8c8c;
+
+  --erro: #a23b2a;
+  color-scheme: light;
+}
+
+.escuro {
+  --marrom: #f3e8dc;
+  --creme: #1e1410;
+  --papel: #2a1d17;
+  --caramelo: #c9a27e;
+  --texto: #f3e8dc;
+  --texto-suave: #b9a79b;
+  --linha: #3b2c24;
+
+  --sidebar: #160e0b;
+  --sidebar-texto: #f3e8dc;
+  --sidebar-suave: #a8968a;
+  --sidebar-ativo: #c9a27e;
+  --sidebar-ativo-texto: #1e1410;
+  --sidebar-linha: rgb(243 232 220 / 0.12);
+
+  --calculado: #241914;
+  --erro: #e0806f;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-marrom: var(--marrom);
+  --color-creme: var(--creme);
+  --color-papel: var(--papel);
+  --color-caramelo: var(--caramelo);
+  --color-texto: var(--texto);
+  --color-texto-suave: var(--texto-suave);
+  --color-linha: var(--linha);
+  --color-calculado: var(--calculado);
+  --color-erro: var(--erro);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-texto: var(--sidebar-texto);
+  --color-sidebar-suave: var(--sidebar-suave);
+  --color-sidebar-ativo: var(--sidebar-ativo);
+  --color-sidebar-ativo-texto: var(--sidebar-ativo-texto);
+  --color-sidebar-linha: var(--sidebar-linha);
+
+  --color-status-prejuizo: var(--status-prejuizo);
+  --color-status-abaixo: var(--status-abaixo);
+  --color-status-dentro: var(--status-dentro);
+  --color-status-acima: var(--status-acima);
+  --color-status-insuficiente: var(--status-insuficiente);
+
+  --font-sans: var(--fonte-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--fonte-playfair), ui-serif, Georgia, serif;
+}
+
+html {
+  background: var(--creme);
+}
+
+body {
+  background: var(--creme);
+  color: var(--texto);
+  font-family: var(--font-sans);
+}
+
+/* Números financeiros alinhados */
+.numeros,
+table td,
+input[inputmode="decimal"] {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--caramelo);
+  outline-offset: 2px;
+}
