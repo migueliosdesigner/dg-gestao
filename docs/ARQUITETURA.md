@@ -17,7 +17,7 @@
 
 ## Segurança (usuária única)
 - Supabase Auth com e-mail + senha. **Signups desligados** no painel (Authentication → Providers → Email → "Allow new users to sign up" = off). A conta da proprietária é criada manualmente.
-- `middleware.ts` redireciona tudo que não for `/login` para o login se não houver sessão.
+- `src/proxy.ts` (no Next.js 16 o antigo `middleware.ts` virou `proxy.ts`) renova a sessão e redireciona tudo que não for `/login` para o login se não houver sessão. O layout de `(app)` confere a sessão de novo no servidor (`getClaims`), então a proteção não depende só do proxy.
 - Todas as tabelas com **RLS** e política `owner_id = auth.uid()`. Mesmo com a chave anon exposta, ninguém lê nada sem estar logado como a dona.
 - `SUPABASE_SERVICE_ROLE_KEY` só em scripts locais (seed/importação), nunca em código do navegador.
 - Recomendado: ativar MFA (TOTP) na conta na Fase 6.
@@ -45,11 +45,11 @@ src/
 ├── lib/
 │   ├── financeiro/              # MOTOR PURO + testes (*.test.ts)
 │   ├── recalculo/               # encontra afetados, gera relatório de impacto
-│   ├── supabase/                # clientes server/browser, tipos gerados
+│   ├── supabase/                # clientes server/browser/proxy, tipos gerados
 │   ├── validacao/               # schemas Zod
 │   ├── planilha/                # importação/exportação Excel
 │   └── formatos.ts              # moeda BRL, percentuais, datas
-└── middleware.ts
+└── proxy.ts                     # (Next.js 16: substitui middleware.ts)
 ```
 
 ## Motor de recálculo

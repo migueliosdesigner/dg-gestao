@@ -30,17 +30,27 @@ dg-gestao/
 │   └── PROGRESSO.md          # Diário do que está pronto de verdade
 ├── supabase/migrations/      # SQL versionado do banco
 ├── referencia/               # Planilha original e prints de referência
-└── src/                      # (criado na Fase 1)
+└── src/                      # app Next.js (ver docs/ARQUITETURA.md)
 ```
 
-## Como rodar (após a Fase 1)
+## Como rodar
 
 ```bash
 cp .env.example .env.local   # preencha com as chaves do Supabase
 npm install
-npm run dev
-npm test
+npm run dev                  # http://localhost:3000
+npm test                     # testes do motor financeiro e utilitários
+npm run lint
+npm run typecheck
 ```
+
+### Configurar o Supabase (uma vez)
+1. Crie um projeto em supabase.com (região São Paulo).
+2. Authentication → Sign In / Providers → Email: desligue **Allow new users to sign up**.
+3. Authentication → Users → **Add user → Create new user**: seu e-mail e senha, com **Auto Confirm User** marcado.
+4. Aplique a migration: `npx supabase login`, `npx supabase link --project-ref <ref>` e `npx supabase db push` (ou cole o SQL de `supabase/migrations/` no SQL Editor).
+5. Project Settings → API: copie a URL e a chave **anon/publishable** para o `.env.local`. A `service_role` não é usada pelo app.
+6. (Opcional) `npx supabase gen types typescript --project-id <ref> --schema public > src/lib/supabase/database.types.ts`.
 
 ## Status
 

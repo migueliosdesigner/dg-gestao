@@ -27,6 +27,8 @@ Sistema privado de gestão da loja de roupas **Dany Gontijo Concept** (revenda d
 
 ## Comandos
 - `npm run dev` · `npm test` · `npm run lint` · `npm run typecheck`
+- `npm run db:tipos` regera `src/lib/supabase/database.types.ts` a partir das migrations (Postgres embarcado, sem precisar do projeto). Rode sempre que criar uma migration.
+- Next.js 16: proteção de rotas fica em `src/proxy.ts` (antigo `middleware.ts`). Antes de usar API do Next, veja `node_modules/next/dist/docs/`.
 - `npx supabase db push` para aplicar migrations.
 
 ## Ao terminar uma fase

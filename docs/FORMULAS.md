@@ -24,7 +24,7 @@ Fonte da verdade do motor em `src/lib/financeiro/`. Toda fórmula aqui tem teste
 ### Regras contra dupla contagem
 - Imposto entra **só** em `DV` (% sobre o preço de venda). Não somar imposto ao custo de aquisição. *(A planilha antiga aplicava imposto sobre o custo; ver `PLANILHA.md`.)*
 - Despesa fixa entra **só** via `RF`. O método alternativo "valor fixo por peça" (como na planilha) pode ser escolhido em Configurações, mas é **exclusivo**: com ele, o valor por peça entra em `CD` e `RF = 0`.
-- Uma mesma taxa não pode estar cadastrada em dois lugares (ex.: comissão no produto e no canal). O motor soma por chave de taxa e acusa duplicidade.
+- Uma mesma taxa não pode estar cadastrada em dois lugares (ex.: comissão no produto e no canal). O motor soma por chave de taxa e acusa duplicidade: cada chave entra **uma vez só** (vale a primeira ocorrência) e as demais origens são listadas como aviso para a usuária corrigir o cadastro.
 
 ## Fórmulas
 
@@ -44,6 +44,12 @@ Fonte da verdade do motor em `src/lib/financeiro/`. Toda fórmula aqui tem teste
 | Custo máximo de aquisição | `P × (1 − DV − RF − M) − (CD − custo de aquisição)` |
 | Ponto de equilíbrio (R$/mês) | `Despesas fixas mensais / MC% média ponderada pelas vendas` |
 | Desconto máximo mantendo margem | `1 − Preço sugerido / P` (se negativo, já está abaixo) |
+
+**Casos-limite implementados no motor:**
+- Sem despesas fixas, `RF = 0` (e valor por peça = 0) mesmo sem faturamento ou peças previstas informados.
+- Custo máximo de aquisição fica `null` quando `1 − DV − RF − M <= 0` (não existe preço sugerido). Pode dar negativo: significa que nenhum custo de aquisição atinge a margem com esse preço.
+- `CD = 0` deixa o markup indefinido (CD é denominador), então o status é Dados insuficientes.
+- Sem `P`, o motor ainda calcula preço sugerido, mínimo e piso (que não dependem de `P`), mas o status é Dados insuficientes.
 
 **Lucro estimado ≠ lucro líquido contábil.** O lucro realizado vem de pedidos (snapshot) menos despesas fixas efetivas do período, e aparece separado no dashboard e na DRE.
 
