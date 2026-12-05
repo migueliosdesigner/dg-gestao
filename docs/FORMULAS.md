@@ -112,3 +112,22 @@ Por item, gravado no momento da venda: `preco_unitario`, `desconto`, `custo_unit
 
 ## PDV (prévia antes de confirmar)
 A prévia usa o mesmo `calcularPedido` das vendas gravadas, com as taxas da forma e do canal escolhidos e o rateio calculado igual ao banco (`rateioDaVenda`). Desconto em % do pedido = subtotal líquido × % (meio para cima). O banco recalcula e grava os snapshots na confirmação. O detalhe do pedido recalcula o resultado só com os snapshots (`calcularPedidoGravado`).
+
+## Relatórios e dashboard (Fase 4, `src/lib/relatorios/`)
+Tudo sai das vendas **concluídas** e dos snapshots gravados em cada pedido; cancelados e rascunhos não entram. Dia da venda = dia no fuso de São Paulo.
+- **Item da venda**: o desconto do pedido e a taxa fixa da forma de pagamento são repartidos entre os itens pela receita de cada um (`desconto_i = D × receita_i ÷ Σ receita`), então a soma dos itens é exatamente o pedido. Impostos e taxas % incidem sobre a receita líquida do item; `rateio_i = receita_i × RF + q × valor fixo por peça`. Pedido sem receita (brinde): a taxa fixa vai inteira no primeiro item.
+- **Resumo**: receita = receita bruta − descontos; MC = receita − impostos − taxas − CMV; resultado = MC − rateio gravado; ticket médio = receita ÷ pedidos.
+- **DRE do mês**: resultado = MC do mês − despesas do mês. Despesas fixas recorrentes convertidas para mês; "outras" = variáveis recorrentes + despesas únicas com data no mês; inativas fora. O mês atual é parcial.
+- **Curva ABC**: do maior para o menor valor (faturamento ou lucro); acumulado ≤ 80% → A, ≤ 95% → B, resto → C; o primeiro item é sempre A; valores ≤ 0 ficam em C com participação 0.
+- **Giro** (padrão 90 dias): estoque inicial = saldo de hoje − movimentos do período (mínimo 0); médio = (inicial + final) ÷ 2; giro = vendidas ÷ médio; cobertura (dias) = saldo ÷ (vendidas ÷ dias do período). **Parada** = tem estoque e está há 60 dias ou mais sem vender (sem venda nenhuma, conta do primeiro movimento).
+- **Ponto de equilíbrio do mês** = despesas do mês ÷ MC% realizada do mês; sem venda no mês, usa a MC% dos 3 meses anteriores.
+- **Projeção do mês** = receita até hoje ÷ dias passados × dias do mês (mês fechado = receita real). **Ritmo para a meta** = falta ÷ dias que restam contando hoje, arredondado para cima.
+- **Variação** = receita do mês ÷ receita do mês anterior − 1 (sem venda no anterior, não mostra).
+
+## Simuladores (Fase 4, `src/lib/simuladores/`)
+Só leitura: usam as fórmulas da precificação com valores trocados e nada grava.
+- **Peça**: preço sugerido, mínimo, piso, MC, lucro e margem com custos, margem e preço editáveis (mesmo `calcularPrecificacao`).
+- **Desconto**: preço com desconto = `P × (1 − d)` (meio para cima); desconto máximo mantendo a margem = `1 − sugerido ÷ P`; sem prejuízo = `1 − mínimo ÷ P`.
+- **Aumento de custo**: novo preço sugerido e o lucro se o preço ficar como está.
+- **Meios de pagamento**: para cada forma × canal, DV = imposto + taxa da forma + taxa do canal + comissão, com a taxa fixa da forma no custo; líquido no caixa = preço − taxas (sem imposto).
+- **Mudanças na loja** (taxas, despesas fixas, faturamento de referência, margem padrão): remonta o contexto e compara, produto a produto, sugerido e status antes × depois. Não muda nenhum preço praticado.

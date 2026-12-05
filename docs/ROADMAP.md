@@ -24,12 +24,12 @@ Cada fase termina com testes, lint e typecheck passando e `PROGRESSO.md` atualiz
 - Calendário de tarefas: mês/semana/lista, cores por categoria, arrastar, recorrência, criar tarefa a partir de alertas.
 - Extra: Clientes e exportação da planilha atualizada.
 
-## Fase 4: Dashboard, simuladores e relatórios (plano)
+## Fase 4: Dashboard, simuladores e relatórios ✓ (entregue em 2026-12-05, menos 4.5; ver PROGRESSO.md)
 Tudo calculado de dados reais, com selo Estimado (cadastro) ou Realizado (vendas). Motor puro em `src/lib/financeiro` e `src/lib/relatorios`, testado com valores à mão antes da tela.
 
 **4.1 Banco**
 - Tabela `metas` (mês, meta de faturamento, meta de peças) com RLS.
-- Views de apoio com `security_invoker`: vendas por dia, por variante e por cliente, só pedidos concluídos, a partir dos snapshots.
+- ~~Views de apoio~~: decidido calcular no motor puro (`src/lib/relatorios/`) lendo os snapshots em páginas de 1.000 linhas; mais fácil de testar e sem SQL duplicado.
 
 **4.2 Dashboard (`/dashboard`)**
 - Indicadores do mês: faturamento, margem de contribuição e resultado realizados, ticket médio, peças, comparação com o mês anterior.
@@ -46,7 +46,7 @@ Tudo calculado de dados reais, com selo Estimado (cadastro) ou Realizado (vendas
 - Curva ABC por faturamento e por lucro; DRE gerencial mensal (receita, CMV, variáveis, MC, fixas, resultado); giro de estoque e cobertura em dias; vendas por período, cliente e canal.
 - Exportação: novas abas na planilha (Painel de Vendas, Dashboard Executivo, DRE, Curva ABC, Giro Estoque, Metas, Alertas) com dados reais, e CSV de cada relatório.
 
-**4.5 Importação do resto da planilha**
+**4.5 Importação do resto da planilha** (pendente: precisa de função no banco e teste com a planilha real)
 - Estoque inicial, Mov. Estoque, Vendas antigas (marcadas como importadas), Fornecedores e Clientes.
 
 ## Sugestões para depois da Fase 4 (decidir com a proprietária)

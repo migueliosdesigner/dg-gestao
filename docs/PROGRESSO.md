@@ -67,5 +67,25 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 - Pedidos e clientes não foram vistos no navegador (dependem do banco); só testes e typecheck.
 - Em tarefas que repetem, não dá para marcar só uma ocorrência como feita (sugestão registrada no ROADMAP).
 
+## 2026-12-05 · Fase 4: Dashboard, simuladores e relatórios
+**Entregue**
+- Banco (migration 0006): tabela `metas` com RLS da dona, única por mês.
+- Motor puro `src/lib/relatorios/`: vendas realizadas por item (desconto e taxa fixa do pedido repartidos pela receita), resumos e agrupamentos, série diária, DRE mensal, curva ABC, giro e peças paradas, meta e ponto de equilíbrio do mês, aniversariantes e tarefas atrasadas, painel do mês; textos "o que é / como calcula / como melhorar".
+- Motor puro `src/lib/simuladores/`: peça, desconto, aumento de custo, meios de pagamento e mudanças na loja. Nada grava.
+- **Dashboard** (`/dashboard?mes=`): faturamento, MC, resultado, ticket e peças realizados com comparação ao mês anterior; meta editável e ponto de equilíbrio com barras; vendas por dia, por forma e por canal; 6 meses; mais vendidas, mais e menos lucrativas, paradas; alertas clicáveis (repor, sem estoque, reajustes, prejuízo, abaixo da margem, sem preço, tarefas, aniversários). Selo Realizado/Estimado em cada número.
+- **Simuladores** (`/simuladores`): Preço e desconto, Aumento de custo, Meios de pagamento, Taxas e despesas, Ponto de equilíbrio e Cenários lado a lado.
+- **Relatórios** (`/relatorios`): vendas por dia, mês, produto, categoria, cliente, forma e canal em 6 períodos; curva ABC por faturamento e por lucro; DRE mensal (12 meses); giro em 30, 90 ou 180 dias. Cada tabela baixa em CSV para o Excel (";", vírgula decimal, acentos certos, proteção contra fórmula).
+- **Planilha**: 7 abas novas com dados reais (Painel de Vendas, DRE, Dashboard Executivo, Curva ABC, Metas, Giro Estoque, Alertas; ver `PLANILHA.md`).
+- Correção achada na revisão: a exportação da planilha (Fase 3) cortava movimentos e vendas em 1.000 linhas, o limite do Supabase por consulta. Agora tudo é lido em páginas (`buscarTodas`), também nos relatórios.
+
+**Como foi verificado**
+- `npm test`: 278 testes (30 arquivos). Pedidos de referência calculados à mão (receita 226,00, MC 100,64, resultado 63,04) e conferidos contra o cálculo do PDV; DRE, ABC (exemplo da planilha), giro, ponto de equilíbrio, projeção e ritmo, aniversário em 29/02, paginação, CSV, simuladores e as abas novas da planilha (arquivo gerado relido célula a célula).
+- `npm run lint`, `npm run typecheck` e `next build` sem erros.
+- No navegador, com página temporária de dados fictícios (apagada, não commitada): dashboard, simuladores (cada aba conferida à mão: preço 111,88, mínimo 83,23, cenário de custo 122,20, equilíbrio 7.500,00 e 32 peças) e relatórios (as 4 abas), em 1440 px e 375 px. Corrigidos na revisão: erro de hidratação (popover dentro de parágrafo), cartões apertados no celular, gráfico de 6 meses mostrando prejuízo em meses sem venda.
+
+**Pendente / não verificado**
+- Migrations 0002 a 0006 **não aplicadas** no Supabase real: dashboard, relatórios, metas e planilha **não foram testados com o banco real**.
+- 4.5 (importar Estoque inicial, Mov. Estoque, Vendas antigas, Fornecedores e Clientes da planilha) não foi feito: precisa de uma função no banco e de teste com a planilha real da loja.
+
 ## Próximo passo
-Aplicar as migrations 0002 a 0005 no Supabase, criar a conta da proprietária e conferir tudo com dados reais. Depois, Fase 4 (plano em `ROADMAP.md`).
+Aplicar as migrations 0002 a 0006 no Supabase, desligar o cadastro público, criar a conta da proprietária e conferir tudo com dados reais. Depois, 4.5 (importação do resto da planilha) e Fase 5 (publicação).

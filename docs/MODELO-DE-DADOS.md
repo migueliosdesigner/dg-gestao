@@ -48,6 +48,10 @@ produtos 1─N historico_precos N─1 eventos_recalculo
 - `eventos_recalculo.revisado_em`: quando o relatório foi aprovado ou dispensado (null = pendente).
 - Storage: bucket privado `produtos` (até 5 MB; JPEG, PNG, WebP). Arquivos em `<uid>/<arquivo>`, só a dona lê e grava. `produtos.imagem_url` guarda o caminho; a tela usa links assinados de 1 hora. A foto é reduzida para 1200 px em WebP no navegador antes de enviar.
 
+## Fase 4: metas
+- `metas` (migration 0006): `mes` (date, sempre dia 1), `faturamento_centavos` (> 0), `pecas` (opcional), `observacoes`, `owner_id`; única por `(owner_id, mes)`, RLS da dona. Gravada pelo Dashboard (upsert).
+- Relatórios e dashboard não usam views novas: leem `pedidos` + `pedido_itens` (snapshots), `movimentacoes_estoque`, `estoque_saldos` e `despesas`, em páginas de 1.000 linhas (o Supabase corta cada consulta em 1.000), e calculam no motor puro `src/lib/relatorios/`.
+
 ## Segurança
 RLS forçado em todas as tabelas: `owner_id = auth.uid()`. `anon` sem acesso. Validado localmente (PGlite): outro usuário logado não vê nem altera nada; anônimo recebe "permission denied".
 

@@ -14,8 +14,8 @@ Arquivo original: `referencia/planilha-original.xlsx` (21 abas). Objetivo: o sis
 | Listas | `formas_pagamento`, `categorias` | |
 | Compras | `movimentacoes_estoque` (entrada) | |
 | Contas a Pagar / Receber, Caixa Bancos, Fluxo de Caixa | Fase 7 (financeiro completo) | hoje só exemplos |
-| Painel Power BI, Painel de Vendas, Dashboard Executivo, DRE, Curva ABC | Dashboard e Relatórios | **na planilha têm números de exemplo fixos**; no sistema serão calculados de dados reais |
-| Metas, Giro Estoque, Alertas | Dashboard / Alertas | vazias na planilha; o sistema implementa |
+| Painel Power BI, Painel de Vendas, Dashboard Executivo, DRE, Curva ABC | Dashboard e Relatórios | **na planilha têm números de exemplo fixos**; o sistema calcula de dados reais e exporta essas abas (Fase 4) |
+| Metas, Giro Estoque, Alertas | Dashboard / Alertas | vazias na planilha; o sistema calcula e exporta (Fase 4) |
 
 ## Diferenças de fórmula (decisões)
 1. **Imposto**: a planilha soma `custo × imposto%` ao custo base. O sistema trata imposto como % **sobre o preço de venda** (como Simples Nacional), dentro de `DV`. Isso evita subestimar o preço.
@@ -40,4 +40,12 @@ O sistema não repete nenhum desses erros. O teste `src/lib/financeiro/planilha.
 - **Fornecedores** e **Clientes**: mesmas colunas.
 - Aba **Exportação**: data de geração e as diferenças de fórmula.
 
-As demais abas (painéis, DRE, Curva ABC, financeiro) entram quando os relatórios da Fase 4 e o financeiro da Fase 7 existirem.
+## Abas de análise (Fase 4)
+Montadas por `src/lib/planilha/analise.ts` com as mesmas regras do dashboard e dos relatórios (testado em `analise.test.ts`). São **valores** calculados no dia da exportação, não fórmulas: mudar as abas de cadastro não muda estas; exporte de novo para atualizar.
+- **Painel de Vendas**: Indicador/Resultado como na original (vendas de hoje, da semana de segunda a hoje, do mês, do ano, ticket médio), com pedidos e peças; Modalidade/Total vendido (todos os tempos) e vendido no mês; Realizado/Projetado/Meta do mês, mais atingimento, falta, quanto vender por dia e ponto de equilíbrio.
+- **DRE**: um mês por coluna, do primeiro mês com venda nos últimos 12 até o atual (marcado com *): receita bruta, descontos, receita líquida, impostos, taxas, custo das peças, MC, despesas fixas e outras, resultado; pedidos, peças, ticket, meta, faturamento ÷ meta, compras de mercadoria (entradas × custo) e estoque atual a custo.
+- **Dashboard Executivo**: Indicador/Valor do mês atual e as colunas TOP 5 RENTÁVEIS e MENOR RENTABILIDADE (só produtos com prejuízo no mês, como no Dashboard).
+- **Curva ABC**: mesmas colunas da original (Produto, Faturamento, % Part., Acum., Classe, Obs) com faturamento dos últimos 12 meses, mais peças e resultado. O exemplo da original marca 96% acumulado como B; o sistema usa B até 95% (a regra escrita).
+- **Metas**: meta, realizado, atingimento, falta, peças (12 meses e meses futuros com meta). **Giro Estoque**: produtos ativos, 90 dias. **Alertas**: a mesma lista do Dashboard, item por item.
+
+Contas a Pagar/Receber, Caixa Bancos e Fluxo de Caixa entram com o financeiro da Fase 7.
