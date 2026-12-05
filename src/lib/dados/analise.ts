@@ -162,6 +162,14 @@ export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde
     if (m.tipo === "saida" && !(m.pedido_id && cancelados.has(m.pedido_id)) && (!ultimaVenda[produto] || dia > ultimaVenda[produto]!)) ultimaVenda[produto] = dia;
   }
 
+  const listaPedidos = pedidos.map((p) => pedidoDeLinha(p, produtoDaVariante));
+  // A última venda também vem dos pedidos concluídos carregados (caso falte o movimento de estoque de alguma venda).
+  for (const p of listaPedidos) {
+    if (p.status !== "concluido") continue;
+    const dia = partesSP(p.data).dia;
+    for (const i of p.itens) if (i.produto_id && (!ultimaVenda[i.produto_id] || dia > ultimaVenda[i.produto_id]!)) ultimaVenda[i.produto_id] = dia;
+  }
+
   const ctx = loja.contexto;
   const listaProdutos: ProdutoAnalise[] = produtos.map((p) => {
     const base = produtoParaPrecificar(p);
@@ -190,7 +198,7 @@ export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde
 
   return {
     hoje: diaEmSaoPaulo(new Date()),
-    pedidos: pedidos.map((p) => pedidoDeLinha(p, produtoDaVariante)),
+    pedidos: listaPedidos,
     nomes: {
       formas: Object.fromEntries(loja.formas.map((f) => [f.id, f.nome])),
       canais: Object.fromEntries(loja.canais.map((c) => [c.id, c.nome])),

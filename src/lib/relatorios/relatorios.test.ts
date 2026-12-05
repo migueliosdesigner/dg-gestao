@@ -283,7 +283,8 @@ describe("painel do mês", () => {
     expect(painel.porForma.map((g) => [g.nome, g.receita])).toEqual([["Pix", 22600], ["Forma removida", 10000]]);
     expect(painel.porCanal.map((g) => g.nome)).toEqual(["Sem canal"]);
     expect(painel.meses.map((m) => m.mes)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
-    expect(painel.meses[4]).toEqual({ mes: "2026-11", receita: 20000, resultado: 12000 - 160000 - 25200 });
+    expect(painel.meses[4]).toEqual({ mes: "2026-11", receita: 20000, resultado: 12000 - 160000 - 25200, pedidos: 1 });
+    expect(painel.meses[0]!.pedidos).toBe(0);
     expect(painel.maisVendidos.map((g) => g.chave)).toEqual(["A", "B"]);
     expect(painel.paradas.map((g) => [g.id, g.diasParado, g.valorParadoCentavos])).toEqual([["C", 126, 9000]]);
     expect(painel.alertas).toMatchObject({ variantesRepor: 1, variantesSemEstoque: 1, reajustesPendentes: 2, prejuizo: 1, abaixoMargem: 1, semPreco: 0 });

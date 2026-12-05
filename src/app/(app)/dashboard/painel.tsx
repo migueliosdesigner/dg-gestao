@@ -78,7 +78,7 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <CartaoKpi
           rotulo="Faturamento"
           tipo="realizado"
@@ -219,17 +219,21 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
                 rotulo: k === 0 || (k + 1) % 5 === 0 ? d.dia.slice(8) : "",
                 titulo: `${formatarData(d.dia)}: ${formatarMoeda(d.receita)} em ${d.pedidos} pedido(s), resultado ${formatarMoeda(d.resultado)}`,
                 valor: d.receita,
-                secundario: d.resultado,
+                secundario: d.pedidos > 0 ? d.resultado : undefined,
               }))}
             />
           )}
         </Cartao>
         <Cartao>
-          <CabecalhoCartao titulo="Últimos 6 meses" descricao="Faturamento (barra) e resultado do mês (traço)" />
+          <CabecalhoCartao titulo="Últimos 6 meses" descricao="Faturamento (barra) e resultado do mês (traço). Meses sem vendas registradas ficam em branco." />
           <Colunas
             legenda={["Faturamento", "Resultado"]}
             formatar={formatarMoeda}
-            colunas={p.meses.map((m) => ({ chave: m.mes, rotulo: nomeDoMes(m.mes, true), titulo: `${maiuscula(nomeDoMes(m.mes))}: ${formatarMoeda(m.receita)}, resultado ${formatarMoeda(m.resultado)}`, valor: m.receita, secundario: m.resultado }))}
+            colunas={p.meses.map((m) =>
+              m.pedidos === 0
+                ? { chave: m.mes, rotulo: nomeDoMes(m.mes, true), titulo: `${maiuscula(nomeDoMes(m.mes))}: nenhuma venda registrada`, valor: 0 }
+                : { chave: m.mes, rotulo: nomeDoMes(m.mes, true), titulo: `${maiuscula(nomeDoMes(m.mes))}: ${formatarMoeda(m.receita)}, resultado ${formatarMoeda(m.resultado)}`, valor: m.receita, secundario: m.resultado },
+            )}
           />
         </Cartao>
       </div>

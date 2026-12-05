@@ -112,7 +112,7 @@ export function PainelSimuladores({ entradas, formas, canais, produtos, despesas
         }
       />
 
-      <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Simuladores">
+      <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="tablist" aria-label="Simuladores">
         {ABAS.map((a) => (
           <button
             key={a.id}
@@ -494,7 +494,7 @@ function AbaCenarios({ inicial, params }: { inicial: FormPeca; params: Parametro
         const r = simularPeca(pecaDoForm(c), { ...params, dv: pct(c.dv) ?? 0, rf: pct(c.rf) ?? 0, valorPorPecaCentavos: moeda(c.porPeca) ?? 0 });
         return (
           <Cartao key={k}>
-            <CabecalhoCartao titulo={`Cenário ${k + 1}`} descricao={k === 0 ? "Começa com a peça e a loja de hoje" : "Mude o que quiser"} />
+            <CabecalhoCartao titulo={`Cenário ${k + 1}`} descricao={k === 0 ? "Começa com a peça escolhida em Preço e desconto e as taxas de hoje" : "Mude o que quiser e compare"} />
             <div className="grid grid-cols-2 gap-3 px-5 py-4">
               <CampoMoeda rotulo="Custo de compra" valor={c.custo} aoMudar={mudar(k, "custo")} />
               <CampoMoeda rotulo="Frete + outros" valor={c.extras} aoMudar={mudar(k, "extras")} />

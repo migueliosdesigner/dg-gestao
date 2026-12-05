@@ -56,7 +56,8 @@ export interface Painel {
   dias: ReturnType<typeof serieDiaria>;
   porForma: Grupo[];
   porCanal: Grupo[];
-  meses: { mes: string; receita: number; resultado: number }[];
+  /** `pedidos` = 0 quando não há venda registrada no mês (o resultado aí seria só despesas). */
+  meses: { mes: string; receita: number; resultado: number; pedidos: number }[];
   maisVendidos: Grupo[];
   maisLucrativos: Grupo[];
   menosLucrativos: Grupo[];
@@ -135,7 +136,7 @@ export function montarPainel(e: EntradaPainel): Painel {
     porCanal: agruparVendas(doMes, (p) => ({ chave: p.canal_id ?? "-", nome: p.canal_id ? (e.nomes.canais[p.canal_id] ?? "Canal removido") : "Sem canal" })),
     meses: ultimosMeses(e.mes, 6).map((m) => {
       const d = montarDRE(e.pedidos, e.despesas, m);
-      return { mes: m, receita: d.vendas.receita, resultado: d.resultado };
+      return { mes: m, receita: d.vendas.receita, resultado: d.resultado, pedidos: d.vendas.pedidos };
     }),
     maisVendidos: [...porProduto].sort((a, b) => b.pecas - a.pecas || b.receita - a.receita).slice(0, 5),
     maisLucrativos: [...porProduto].filter((g) => g.resultado > 0).sort((a, b) => b.resultado - a.resultado).slice(0, 5),
