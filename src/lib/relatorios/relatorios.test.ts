@@ -203,3 +203,37 @@ describe("meses", () => {
     expect(nomeDoMes("2026-03", true)).toBe("mar/26");
   });
 });
+
+describe("alertas por data", () => {
+  it("aniversários dos próximos 7 dias, virando o ano e com 29/02", async () => {
+    const { aniversariantes, proximoAniversario } = await import("./alertas");
+    expect(proximoAniversario("1990-02-29", "2027-02-01")).toBe("2027-02-28");
+    expect(proximoAniversario("1990-02-29", "2028-02-01")).toBe("2028-02-29");
+    expect(proximoAniversario("1985-01-02", "2026-12-28")).toBe("2027-01-02");
+    const lista = aniversariantes(
+      [
+        { id: "1", nome: "Ana", data_nascimento: "1985-01-02", ativo: true },
+        { id: "2", nome: "Bia", data_nascimento: "1990-12-28", ativo: true },
+        { id: "3", nome: "Cris", data_nascimento: "1990-01-04", ativo: true },
+        { id: "4", nome: "Duda", data_nascimento: "1990-12-30", ativo: false },
+        { id: "5", nome: "Eva", data_nascimento: null, ativo: true },
+      ],
+      "2026-12-28",
+    );
+    // 28/12 (hoje) até 03/01: Cris (04/01) fica de fora.
+    expect(lista.map((a) => [a.nome, a.emDias])).toEqual([["Bia", 0], ["Ana", 5]]);
+  });
+
+  it("tarefa atrasada: não feita e com prazo antes de hoje (no dia de São Paulo)", async () => {
+    const { tarefasAtrasadas } = await import("./alertas");
+    const t = [
+      { id: "a", status: "a_fazer", inicio: "2026-12-04T15:00:00Z", fim: null },
+      { id: "b", status: "feito", inicio: "2026-12-01T15:00:00Z", fim: null },
+      { id: "c", status: "fazendo", inicio: "2026-12-01T15:00:00Z", fim: "2026-12-06T15:00:00Z" },
+      // 01h UTC do dia 5 = 22h do dia 4 em São Paulo: atrasada no dia 5.
+      { id: "d", status: "a_fazer", inicio: "2026-12-05T01:00:00Z", fim: null },
+      { id: "e", status: "a_fazer", inicio: "2026-12-05T12:00:00Z", fim: null },
+    ];
+    expect(tarefasAtrasadas(t, "2026-12-05").map((x) => x.id)).toEqual(["a", "d"]);
+  });
+});

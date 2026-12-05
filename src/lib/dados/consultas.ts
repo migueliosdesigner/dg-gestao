@@ -15,3 +15,20 @@ export async function listarCategorias(supabase: ClienteSupabase, tipo: "produto
 export async function listarFornecedores(supabase: ClienteSupabase) {
   return exigir(await supabase.from("fornecedores").select("*").order("nome"), "fornecedores");
 }
+
+/**
+ * Busca todas as linhas em páginas de 1.000 (o Supabase devolve no máximo 1.000 linhas por consulta,
+ * mesmo com `.limit()` maior). A consulta precisa de uma ordem estável (ex.: data e id).
+ */
+export async function buscarTodas<T>(
+  montar: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>,
+  oQue: string,
+): Promise<T[]> {
+  const PAGINA = 1000;
+  const todas: T[] = [];
+  for (let de = 0; ; de += PAGINA) {
+    const linhas = exigir(await montar(de, de + PAGINA - 1), oQue);
+    todas.push(...linhas);
+    if (linhas.length < PAGINA) return todas;
+  }
+}

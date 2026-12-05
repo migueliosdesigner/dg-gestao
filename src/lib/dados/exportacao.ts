@@ -5,7 +5,7 @@ import { precificarProduto } from "@/lib/financeiro/contexto";
 import { ROTULO_STATUS } from "@/lib/financeiro/status";
 import { repartirDesconto, type DadosExportacao, type ItemVendaExportado, type MovimentoExportado } from "@/lib/planilha/exportar";
 import type { ClienteSupabase } from "@/lib/supabase/sessao";
-import { exigir } from "./consultas";
+import { buscarTodas, exigir } from "./consultas";
 import { carregarLoja } from "./loja";
 import { produtoParaPrecificar } from "./mapeadores";
 import { listarProdutos } from "./produtos";
@@ -17,14 +17,27 @@ export async function carregarDadosExportacao(supabase: ClienteSupabase): Promis
     carregarLoja(supabase),
     listarProdutos(supabase),
     supabase.from("estoque_saldos").select("variante_id, produto_id, sku, tamanho, cor, estoque_minimo").order("sku").then((r) => exigir(r, "estoque")),
-    supabase.from("movimentacoes_estoque").select("variante_id, data, tipo, quantidade, custo_unitario_centavos, documento, observacao, pedido_id").order("data").limit(50000).then((r) => exigir(r, "movimentações")),
-    supabase
-      .from("pedidos")
-      .select("numero, data, cliente_id, forma_pagamento_id, canal_id, desconto_pedido_centavos, pedido_itens(variante_id, descricao_snapshot, quantidade, preco_unitario_centavos, desconto_centavos)")
-      .eq("status", "concluido")
-      .order("data")
-      .limit(20000)
-      .then((r) => exigir(r, "pedidos")),
+    buscarTodas(
+      (de, ate) =>
+        supabase
+          .from("movimentacoes_estoque")
+          .select("variante_id, data, tipo, quantidade, custo_unitario_centavos, documento, observacao, pedido_id")
+          .order("data")
+          .order("id")
+          .range(de, ate),
+      "movimentações",
+    ),
+    buscarTodas(
+      (de, ate) =>
+        supabase
+          .from("pedidos")
+          .select("numero, data, cliente_id, forma_pagamento_id, canal_id, desconto_pedido_centavos, pedido_itens(variante_id, descricao_snapshot, quantidade, preco_unitario_centavos, desconto_centavos)")
+          .eq("status", "concluido")
+          .order("data")
+          .order("id")
+          .range(de, ate),
+      "pedidos",
+    ),
     supabase.from("fornecedores").select("*").order("nome").then((r) => exigir(r, "fornecedores")),
     supabase.from("clientes").select("*").order("nome").then((r) => exigir(r, "clientes")),
   ]);
