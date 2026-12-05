@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import { calcularPedidoGravado } from "@/lib/pdv/pedidos";
+import { curvaABC, resumoABC } from "./abc";
+import { despesasDoMes, montarDRE, type DespesaDRE } from "./dre";
+import { analisarGiro } from "./giro";
+import { progressoDoMes } from "./metas";
+import { deslocarMes, diasNoMes, limitesDoMes, nomeDoMes, ultimosMeses } from "./periodo";
+import { agruparVendas, analisarItens, exatoDoPedido, noPeriodo, resumirVendas, serieDiaria, totais, type PedidoAnalise } from "./vendas";
+
+const base = { taxa_pagamento_snapshot: 0, taxa_fixa_pagamento_snapshot_centavos: 0, taxa_canal_snapshot: 0, comissao_snapshot: 0, imposto_snapshot: 0, rf_snapshot: 0.1, desconto_pedido_centavos: 0, cliente_id: null, canal_id: null };
+const itemA = { variante_id: "vA", produto_id: "A", descricao: "Blusa", quantidade: 2, preco_unitario_centavos: 10000, desconto_centavos: 0, custo_unitario_snapshot_centavos: 4000, fixo_por_peca_snapshot_centavos: 500 };
+const itemB = { variante_id: "vB", produto_id: "B", descricao: "Saia", quantidade: 1, preco_unitario_centavos: 5000, desconto_centavos: 1000, custo_unitario_snapshot_centavos: 2000, fixo_por_peca_snapshot_centavos: 500 };
+
+// Pedido 1 (conta à mão no topo de vendas.ts): receita 22.600, impostos 1.356, taxas 1.180, CMV 10.000, MC 10.064, rateio 3.760, resultado 6.304.
+const p1: PedidoAnalise = {
+  ...base,
+  id: "p1", numero: 1, data: "2026-12-01T13:00:00Z", status: "concluido", forma_pagamento_id: "pix", cliente_id: "c1",
+  desconto_pedido_centavos: 1400, imposto_snapshot: 0.06, taxa_pagamento_snapshot: 0.03, taxa_canal_snapshot: 0.02, taxa_fixa_pagamento_snapshot_centavos: 50,
+  itens: [itemA, itemB],
+};
+// Cancelado: não conta em nada.
+const p2: PedidoAnalise = { ...base, id: "p2", numero: 2, data: "2026-12-01T15:00:00Z", status: "cancelado", forma_pagamento_id: "pix", itens: [itemA] };
+// 23h30 em São Paulo do dia 2 (02h30 UTC do dia 3): receita 10.000, MC 6.000, rateio 1.500, resultado 4.500.
+const p3: PedidoAnalise = { ...base, id: "p3", numero: 3, data: "2026-12-03T02:30:00Z", status: "concluido", forma_pagamento_id: "dinheiro", itens: [{ ...itemA, quantidade: 1 }] };
+const pedidos = [p1, p2, p3];
+
+describe("vendas realizadas", () => {
+  it("pedido com desconto e taxas, conferido à mão e com o cálculo do PDV", () => {
+    const t = totais(exatoDoPedido(p1));
+    expect(t).toMatchObject({ receitaBruta: 25000, descontos: 2400, receita: 22600, impostos: 1356, taxas: 1180, cmv: 10000, margemContribuicao: 10064, rateio: 3760, resultado: 6304, pecas: 3 });
+    const pdv = calcularPedidoGravado(p1, p1.itens).centavos;
+    expect(pdv.receita).toBe(t.receita);
+    expect(pdv.margemContribuicao).toBe(t.margemContribuicao);
+    expect(pdv.resultadoEstimado).toBe(t.resultado);
+  });
+
+  it("reparte desconto e taxa fixa do pedido entre os itens pela receita de cada um", () => {
+    const [a, b] = analisarItens(p1).map((x) => totais(x.exato));
+    // A tem 20.000 de 24.000 (5/6): desconto 1.166,67; B tem 1/6: desconto 233,33.
+    expect(a).toMatchObject({ receita: 18833, impostos: 1130, taxas: 983, margemContribuicao: 8720, rateio: 2883, resultado: 5837 });
+    expect(b).toMatchObject({ receita: 3767, impostos: 226, taxas: 197, margemContribuicao: 1344, rateio: 877, resultado: 467 });
+    expect(a!.margemContribuicao + b!.margemContribuicao).toBe(10064);
+    expect(a!.resultado + b!.resultado).toBe(6304);
+  });
+
+  it("resume só os concluídos", () => {
+    const r = resumirVendas(pedidos);
+    expect(r).toMatchObject({ pedidos: 2, receita: 32600, margemContribuicao: 16064, resultado: 10804, pecas: 4, ticketMedio: 16300, pecasPorPedido: 2 });
+    expect(r.mcPercentual).toBeCloseTo(16064 / 32600, 10);
+    expect(resumirVendas([p2])).toMatchObject({ pedidos: 0, receita: 0, ticketMedio: null, mcPercentual: null });
+  });
+
+  it("agrupa por forma de pagamento e por produto", () => {
+    const formas = agruparVendas(pedidos, (p) => ({ chave: p.forma_pagamento_id ?? "-", nome: p.forma_pagamento_id ?? "-" }));
+    expect(formas.map((g) => [g.chave, g.receita, g.pedidos])).toEqual([["pix", 22600, 1], ["dinheiro", 10000, 1]]);
+    const produtos = agruparVendas(pedidos, (_p, i) => ({ chave: i.produto_id ?? i.variante_id, nome: i.descricao }));
+    expect(produtos.map((g) => [g.chave, g.receita, g.pecas, g.pedidos])).toEqual([["A", 28833, 3, 2], ["B", 3767, 1, 1]]);
+    expect(produtos.reduce((t, g) => t + g.margemContribuicao, 0)).toBe(16064);
+  });
+
+  it("usa o dia de São Paulo na série diária e no filtro de período", () => {
+    expect(serieDiaria(pedidos, "2026-12-01", "2026-12-03")).toEqual([
+      { dia: "2026-12-01", receita: 22600, resultado: 6304, pedidos: 1 },
+      { dia: "2026-12-02", receita: 10000, resultado: 4500, pedidos: 1 },
+      { dia: "2026-12-03", receita: 0, resultado: 0, pedidos: 0 },
+    ]);
+    expect(noPeriodo(pedidos, "2026-12-02", "2026-12-02").map((p) => p.id)).toEqual(["p3"]);
+  });
+
+  it("pedido sem receita (brinde) leva a taxa fixa inteira no primeiro item", () => {
+    const brinde: PedidoAnalise = { ...p3, id: "b", taxa_fixa_pagamento_snapshot_centavos: 100, itens: [{ ...itemA, quantidade: 1, preco_unitario_centavos: 0 }, { ...itemB, preco_unitario_centavos: 0, desconto_centavos: 0 }] };
+    const [a, b] = analisarItens(brinde).map((x) => totais(x.exato));
+    expect(a!.taxas).toBe(100);
+    expect(b!.taxas).toBe(0);
+    expect(totais(exatoDoPedido(brinde)).margemContribuicao).toBe(-100 - 4000 - 2000);
+  });
+});
+
+describe("curva ABC", () => {
+  it("segue o exemplo da planilha: 45% A, 72% A, 88% B, 95% B, 100% C", () => {
+    const l = curvaABC([7, 45, 16, 27, 5], (v) => v);
+    expect(l.map((x) => [x.valor, x.classe])).toEqual([[45, "A"], [27, "A"], [16, "B"], [7, "B"], [5, "C"]]);
+    expect(l[2]!.acumulado).toBeCloseTo(0.88, 12);
+    expect(resumoABC(l).A).toMatchObject({ itens: 2, valor: 72 });
+  });
+
+  it("o primeiro é sempre A, mesmo acima de 80%", () => {
+    expect(curvaABC([90, 6, 4], (v) => v).map((x) => x.classe)).toEqual(["A", "C", "C"]);
+  });
+
+  it("valores zerados ou negativos ficam em C sem participação", () => {
+    const l = curvaABC([-5, 10, 0], (v) => v);
+    expect(l.map((x) => [x.valor, x.classe, x.participacao])).toEqual([[10, "A", 1], [0, "C", 0], [-5, "C", 0]]);
+  });
+
+  it("empate desempata pelo nome", () => {
+    const l = curvaABC([{ n: "b", v: 5 }, { n: "a", v: 5 }], (x) => x.v, (x) => x.n);
+    expect(l.map((x) => x.item.n)).toEqual(["a", "b"]);
+  });
+});
+
+const despesas: DespesaDRE[] = [
+  { descricao: "Aluguel", valorCentavos: 150000, periodicidade: "mensal", tipo: "fixa", ativa: true, dataReferencia: "2026-01-01", categoria: "Ocupação" },
+  { descricao: "Contador", valorCentavos: 120000, periodicidade: "anual", tipo: "fixa", ativa: true, dataReferencia: "2026-01-01", categoria: "Serviços" },
+  { descricao: "Antiga", valorCentavos: 50000, periodicidade: "mensal", tipo: "fixa", ativa: false, dataReferencia: "2026-01-01", categoria: "Ocupação" },
+  { descricao: "Anúncio", valorCentavos: 30000, periodicidade: "unica", tipo: "variavel", ativa: true, dataReferencia: "2026-12-10", categoria: "Marketing" },
+  { descricao: "Anúncio antigo", valorCentavos: 20000, periodicidade: "unica", tipo: "fixa", ativa: true, dataReferencia: "2026-11-05", categoria: "Marketing" },
+  { descricao: "Sacolas", valorCentavos: 1200, periodicidade: "semanal", tipo: "variavel", ativa: true, dataReferencia: "2026-01-01", categoria: null },
+];
+
+describe("DRE do mês", () => {
+  it("despesas do mês: fixas convertidas para mês, únicas só no mês da data, inativas fora", () => {
+    // fixas: 150.000 + 120.000 ÷ 12 = 160.000 · outras: 30.000 + 1.200 × 52 ÷ 12 (5.200) = 35.200
+    expect(despesasDoMes(despesas, "2026-12")).toEqual({
+      fixas: 160000,
+      outras: 35200,
+      total: 195200,
+      porCategoria: [
+        { categoria: "Ocupação", centavos: 150000 },
+        { categoria: "Marketing", centavos: 30000 },
+        { categoria: "Serviços", centavos: 10000 },
+        { categoria: "Sem categoria", centavos: 5200 },
+      ],
+    });
+    expect(despesasDoMes(despesas, "2026-11").outras).toBe(25200);
+  });
+
+  it("resultado = margem de contribuição − despesas do mês", () => {
+    const d = montarDRE(pedidos, despesas, "2026-12");
+    expect(d.vendas.receita).toBe(32600);
+    expect(d.vendas.margemContribuicao).toBe(16064);
+    expect(d.resultado).toBe(16064 - 195200);
+    expect(d.resultadoPercentual).toBeCloseTo(-179136 / 32600, 10);
+    expect(montarDRE(pedidos, [], "2026-11")).toMatchObject({ resultado: 0, resultadoPercentual: null });
+  });
+});
+
+describe("giro de estoque", () => {
+  const produto = { sku: "", categoria: null, ativo: true, precoCentavos: 5000 };
+  const linhas = analisarGiro({
+    produtos: [
+      { ...produto, id: "X", nome: "X", custoCentavos: 1000, saldo: 6 },
+      { ...produto, id: "Y", nome: "Y", custoCentavos: 2000, saldo: 3 },
+      { ...produto, id: "Z", nome: "Z", custoCentavos: null, saldo: 0 },
+    ],
+    movimentos: [
+      { produto_id: "X", quantidade: 10, dia: "2026-10-01" },
+      { produto_id: "X", quantidade: -3, dia: "2026-11-20" },
+      { produto_id: "X", quantidade: -1, dia: "2026-12-01" },
+      { produto_id: "Y", quantidade: 3, dia: "2026-09-01" },
+    ],
+    vendas: new Map([["X", { pecas: 4, ultimaVenda: "2026-12-01" }]]),
+    de: "2026-11-06",
+    hoje: "2026-12-05",
+  });
+
+  it("estoque médio, giro e cobertura em 30 dias", () => {
+    // inicial = 6 − (−4) = 10; médio = 8; giro = 4 ÷ 8; cobertura = 6 ÷ (4 ÷ 30) = 45 dias
+    expect(linhas[0]).toMatchObject({ estoqueInicial: 10, estoqueMedio: 8, giro: 0.5, coberturaDias: 45, diasParado: 4, parada: false, valorParadoCentavos: 0 });
+  });
+
+  it("sem venda conta os dias desde o primeiro movimento e marca como parada", () => {
+    expect(linhas[1]).toMatchObject({ vendidas: 0, giro: 0, coberturaDias: null, diasParado: 95, parada: true, valorParadoCentavos: 6000 });
+  });
+
+  it("produto sem estoque e sem movimento não é parado nem tem giro", () => {
+    expect(linhas[2]).toMatchObject({ giro: null, coberturaDias: null, diasParado: null, parada: false });
+  });
+});
+
+describe("meta e ponto de equilíbrio do mês", () => {
+  it("mês corrente: projeção linear, PE e ritmo diário", () => {
+    const r = progressoDoMes({ mes: "2026-12", hoje: "2026-12-05", receitaCentavos: 100000, despesasMesCentavos: 195200, mcPercentual: 0.4, metaCentavos: 600000 });
+    // PE = 195.200 ÷ 0,40 = 488.000 · projeção = 100.000 ÷ 5 × 31 = 620.000 · ritmo = 500.000 ÷ 27 dias (5 a 31)
+    expect(r).toMatchObject({ diasNoMes: 31, diasDecorridos: 5, projecaoCentavos: 620000, pontoEquilibrioCentavos: 488000, faltaPECentavos: 388000, faltaMetaCentavos: 500000, ritmoMetaDiaCentavos: 18519 });
+    expect(r.progressoPE).toBeCloseTo(100000 / 488000, 12);
+    expect(r.progressoMeta).toBeCloseTo(1 / 6, 12);
+  });
+
+  it("último dia do mês ainda tem um dia para vender", () => {
+    const r = progressoDoMes({ mes: "2026-12", hoje: "2026-12-31", receitaCentavos: 550000, despesasMesCentavos: 0, mcPercentual: 0.4, metaCentavos: 600000 });
+    expect(r).toMatchObject({ projecaoCentavos: 550000, ritmoMetaDiaCentavos: 50000, pontoEquilibrioCentavos: 0, progressoPE: 1 });
+  });
+
+  it("mês fechado e mês futuro", () => {
+    expect(progressoDoMes({ mes: "2026-11", hoje: "2026-12-05", receitaCentavos: 50000, despesasMesCentavos: 1000, mcPercentual: null, metaCentavos: null })).toMatchObject({
+      diasDecorridos: 30, projecaoCentavos: 50000, pontoEquilibrioCentavos: null, progressoPE: null, metaCentavos: null, ritmoMetaDiaCentavos: null,
+    });
+    expect(progressoDoMes({ mes: "2027-01", hoje: "2026-12-05", receitaCentavos: 0, despesasMesCentavos: 1000, mcPercentual: -0.1, metaCentavos: 310000 })).toMatchObject({
+      diasDecorridos: 0, projecaoCentavos: 0, pontoEquilibrioCentavos: null, ritmoMetaDiaCentavos: 10000,
+    });
+  });
+});
+
+describe("meses", () => {
+  it("navega entre meses e anos", () => {
+    expect(deslocarMes("2026-01", -1)).toBe("2025-12");
+    expect(deslocarMes("2026-12", 1)).toBe("2027-01");
+    expect(ultimosMeses("2026-02", 3)).toEqual(["2025-12", "2026-01", "2026-02"]);
+    expect(diasNoMes("2028-02")).toBe(29);
+    expect(limitesDoMes("2026-11")).toEqual({ de: "2026-11-01", ate: "2026-11-30" });
+    expect(nomeDoMes("2026-12")).toBe("dezembro de 2026");
+    expect(nomeDoMes("2026-03", true)).toBe("mar/26");
+  });
+});
