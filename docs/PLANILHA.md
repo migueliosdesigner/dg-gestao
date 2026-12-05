@@ -29,6 +29,11 @@ Arquivo original: `referencia/planilha-original.xlsx` (21 abas). Objetivo: o sis
 3. **Estoque, coluna J** valoriza o saldo pela coluna 9 (Custo fixo por peça), não pelo custo da mercadoria.
 4. Abas de painel (Painel Power BI, Dashboard Executivo, DRE, Curva ABC, Contas a Pagar/Receber, Caixa Bancos) têm números de exemplo fixos.
 
+**Corrigidos em `referencia/planilha-corrigida.xlsx`** (a original fica intacta como referência; gráficos, imagens e formatação preservados, recalcula ao abrir):
+1. Vendas G4:G1003 busca a coluna 15 (preço praticado) em `Precificação!$A$4:$O$203`.
+2. Precificação I, L e N das linhas 4 a 7 ganharam as mesmas fórmulas das demais linhas (Camiseta Premium passa de 91,5% para 30,4% de margem aplicada).
+3. Estoque J4:J203 = `MAX(0; saldo) × (compra + frete + outros custos)`, sem contar saldo negativo.
+
 O sistema não repete nenhum desses erros. O teste `src/lib/financeiro/planilha.test.ts` confere que, com os mesmos parâmetros (sem imposto e com valor por peça), o preço sugerido e o lucro por peça do sistema são iguais aos da planilha.
 
 ## Exportação (Fase 3)
