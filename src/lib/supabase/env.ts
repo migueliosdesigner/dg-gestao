@@ -21,6 +21,19 @@ export function lerEnvSupabase(): { url: string; chaveAnon: string } | null {
   return { url, chaveAnon };
 }
 
+/** O que falta ou está errado nas variáveis (sem mostrar os valores), para o aviso da tela de login. */
+export function diagnosticoEnvSupabase(): string[] {
+  const problemas: string[] = [];
+  const url = limparValorEnv(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const chave = limparValorEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  if (!url) problemas.push("NEXT_PUBLIC_SUPABASE_URL não foi encontrada.");
+  else if (url.includes("SEU-PROJETO")) problemas.push("NEXT_PUBLIC_SUPABASE_URL ainda está com o valor de exemplo.");
+  else if (!/^https?:\/\/[^\s/]+/.test(url)) problemas.push(`NEXT_PUBLIC_SUPABASE_URL não é um endereço válido: deve começar com https:// (começa com "${url.slice(0, 8)}…").`);
+  if (!chave) problemas.push("NEXT_PUBLIC_SUPABASE_ANON_KEY não foi encontrada.");
+  if (problemas.length === 0 && !lerEnvSupabase()) problemas.push("NEXT_PUBLIC_SUPABASE_URL existe, mas não é um endereço válido (confira se não há caracteres a mais).");
+  return problemas;
+}
+
 export function exigirEnvSupabase(): { url: string; chaveAnon: string } {
   const env = lerEnvSupabase();
   if (!env) {

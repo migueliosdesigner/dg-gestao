@@ -15,3 +15,18 @@ describe("variáveis do Supabase", () => {
     expect(lerEnvSupabase()).toBeNull();
   });
 });
+
+describe("diagnóstico das variáveis", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("diz qual variável falta ou está errada, sem mostrar a chave", async () => {
+    const { diagnosticoEnvSupabase } = await import("./env");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
+    expect(diagnosticoEnvSupabase()).toEqual(["NEXT_PUBLIC_SUPABASE_URL não foi encontrada.", "NEXT_PUBLIC_SUPABASE_ANON_KEY não foi encontrada."]);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "abc.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "sb_publishable_x");
+    expect(diagnosticoEnvSupabase()[0]).toContain('começa com "abc.supa…"');
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
+    expect(diagnosticoEnvSupabase()).toEqual([]);
+  });
+});
