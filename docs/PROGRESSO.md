@@ -127,5 +127,25 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 - Não testado em iPhone e Android reais (câmera, teclado e instalação na tela de início).
 - Pagamento dividido e parcelamento ficam para a P2, com o fechamento de caixa.
 
+## 2026-12-06 · P2: pagamentos, trocas, contas, caixa e clientes
+**Entregue**
+- **Pagamento dividido e parcelas** na venda: até 3 partes em outras formas além da principal (que fica com o restante), parcelas de 1x a 12x no crédito, troco calculado sobre a parte em dinheiro. A taxa do pedido é a média ponderada pelo valor de cada forma. Comprovante lista cada forma.
+- **Trocas e devoluções** no pedido ("Troca ou devolução"): escolher quantas peças de cada item voltaram, marcar defeito (não volta ao estoque), e escolher entre trocar por outra peça (vira crédito e abre a venda com o vale aplicado), devolver o dinheiro (com a forma) ou deixar um vale para depois. O valor já desconta a parte do desconto do pedido. Histórico das devoluções e dos pagamentos no pedido. Pedido com devolução não pode mais ser cancelado.
+- **Vale-troca**: aparece na venda (lista de vales com saldo) e na ficha da cliente, com botão "Usar".
+- **Relatórios, dashboard e DRE descontam as devoluções** no dia em que acontecem (pedido ao contrário com os snapshots da venda original); devolução não conta como pedido.
+- **Contas a pagar** em Despesas e contas: lançar as despesas do mês (sem duplicar), conta avulsa, editar valor do mês, "Paguei"/desfazer, situação (atrasada, vence hoje, em breve, a pagar, paga) e totais do mês; navegação entre meses. Despesa ganhou "Começa em" e "Vence todo dia".
+- **Caixa do dia** (novo módulo): entradas por forma (com devoluções descontadas e vale separado), conferência da gaveta (troco inicial + dinheiro recebido − devolvido − retiradas), dinheiro contado, sobra ou falta, observações, fechamento salvo por dia (pode refazer) e navegação por dias.
+- **Ficha da cliente** (`/clientes/[id]`): total comprado já sem devoluções, compras, ticket médio, dias sem comprar, vale-troca, tamanhos e preferências, peças que já levou e mensagens prontas para o WhatsApp (aniversário, vale, saudade, novidades, agradecimento), respeitando quem não quer receber novidades. Lista de clientes com busca sem acento e link para a ficha.
+- Migration 0010 com testes no Postgres embarcado (10 testes: taxa ponderada, pagamentos que não fecham, idempotência, devolução parcial com desconto, defeito sem estoque, troca com vale e saldo, cancelamento que devolve o saldo, RLS de outra usuária, contas sem duplicar e vencimento no fim do mês).
+
+**Como foi verificado**
+- `npm test`: 337 testes (39 arquivos). `npm run lint`, `npm run typecheck` e `next build` sem erros.
+- No navegador, em 375 px, com página temporária de dados fictícios (apagada): pagamento dividido (restante e vale), troca/devolução (valor de R$ 90 conferido à mão), contas do mês e caixa do dia.
+
+**Pendente**
+- Aplicar a migration 0010 no Supabase. Sem ela: venda com uma forma só (como antes), e as telas de troca, contas e caixa explicam que falta a atualização.
+- Precificação simples: o cadastro rápido da P1 já mostra preço sugerido, mínimo e status ao vivo; a revisão da tela de preços fica junto do acabamento da P4.
+- Não testado com dados reais nem em aparelhos reais.
+
 ## Próximo passo
 Aplicar as migrations 0002 a 0006 no Supabase, desligar o cadastro público, criar a conta da proprietária e conferir tudo com dados reais. Depois, 4.5 (importação do resto da planilha) e Fase 5 (publicação).

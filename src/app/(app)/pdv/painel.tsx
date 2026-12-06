@@ -16,6 +16,7 @@ import { compararTamanhos, type PecaEstoque, type VarianteEstoque } from "@/lib/
 import { montarContextoLoja, type ContextoLojaEntrada } from "@/lib/financeiro/contexto";
 import { formatarMoeda, formatarPercentual, percentualParaDecimal, reaisParaCentavos } from "@/lib/formatos";
 import { descontoPercentual, resumirCarrinho, type ItemCarrinho } from "@/lib/pdv/carrinho";
+import { aceitaParcelas, planejarPagamento } from "@/lib/pdv/pagamentos";
 import { combinaBusca, normalizarBusca } from "@/lib/texto";
 import { linkWhatsApp, linkWhatsAppSemNumero } from "@/lib/whatsapp";
 import { confirmarVenda } from "./acoes";
@@ -29,6 +30,18 @@ export interface DadosPdv {
   canalPadrao: string | null;
   pecas: PecaEstoque[];
   clientes: { id: string; nome: string; telefone: string | null }[];
+  /** Vales-troca com saldo (devoluções que viraram crédito). */
+  vales: { id: string; rotulo: string; saldoCentavos: number; clienteId: string | null }[];
+  /** Vale vindo da tela de troca (?vale=…): já entra aplicado. */
+  valeInicial: string | null;
+}
+
+/** Outra forma de pagamento na mesma venda (o restante fica na forma principal). */
+interface ParteExtra {
+  chave: string;
+  formaId: string;
+  valorTexto: string;
+  parcelas: number;
 }
 
 interface LinhaCarrinho extends ItemCarrinho {
@@ -49,6 +62,9 @@ interface Rascunho {
   observacoes: string;
   chave: string;
   salvoEm: number;
+  parcelas?: number;
+  extras?: ParteExtra[];
+  valeId?: string | null;
 }
 interface VendaEmEspera {
   id: string;
@@ -335,7 +351,7 @@ function Catalogo({
 // ---------------------------------------------------------------
 // Painel
 // ---------------------------------------------------------------
-export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, canalPadrao, pecas, clientes: clientesIniciais }: DadosPdv) {
+export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, canalPadrao, pecas, clientes: clientesIniciais, vales, valeInicial }: DadosPdv) {
   const router = useRouter();
   const notificar = useNotificar();
   const [pendente, iniciar] = useTransition();
@@ -343,7 +359,13 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
   const [itens, setItens] = useState<LinhaCarrinho[]>([]);
   const [formaId, setFormaId] = useState(formaPadrao ?? "");
   const [canalId, setCanalId] = useState(canalPadrao ?? "");
-  const [clienteId, setClienteId] = useState("");
+  const [clienteId, setClienteId] = useState(() => {
+    const c = vales.find((v) => v.id === valeInicial)?.clienteId;
+    return c && clientesIniciais.some((x) => x.id === c) ? c : "";
+  });
+  const [parcelas, setParcelas] = useState(1);
+  const [extras, setExtras] = useState<ParteExtra[]>([]);
+  const [valeId, setValeId] = useState<string | null>(valeInicial);
   const [clientes, setClientes] = useState(clientesIniciais);
   const [novaCliente, setNovaCliente] = useState(false);
   const [modoDesconto, setModoDesconto] = useState<"reais" | "percentual">("reais");
@@ -381,9 +403,12 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
       setDescontoTexto(r.descontoTexto);
       setObservacoes(r.observacoes);
       setChave(r.chave || crypto.randomUUID());
+      setParcelas(r.parcelas ?? 1);
+      setExtras((r.extras ?? []).filter((e) => formas.some((f) => f.id === e.formaId)));
+      setValeId(r.valeId && vales.some((v) => v.id === r.valeId) ? r.valeId : null);
       return validos.length;
     },
-    [variantesPorId, formas, canais, clientesIniciais, formaPadrao, canalPadrao],
+    [variantesPorId, formas, canais, clientesIniciais, formaPadrao, canalPadrao, vales],
   );
 
   // Ao abrir: recupera a venda em andamento (se a página recarregou), as vendas em espera e as recentes.
@@ -404,8 +429,8 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
   useEffect(() => {
     if (!carregou.current) return;
     if (itens.length === 0) return gravarJson(CHAVE_RASCUNHO, null);
-    gravarJson(CHAVE_RASCUNHO, { itens, formaId, canalId, clienteId, modoDesconto, descontoTexto, observacoes, chave, salvoEm: agora() } satisfies Rascunho);
-  }, [itens, formaId, canalId, clienteId, modoDesconto, descontoTexto, observacoes, chave]);
+    gravarJson(CHAVE_RASCUNHO, { itens, formaId, canalId, clienteId, modoDesconto, descontoTexto, observacoes, chave, parcelas, extras, valeId, salvoEm: agora() } satisfies Rascunho);
+  }, [itens, formaId, canalId, clienteId, modoDesconto, descontoTexto, observacoes, chave, parcelas, extras, valeId]);
 
   const forma = formas.find((f) => f.id === formaId) ?? null;
   const canal = canais.find((c) => c.id === canalId) ?? null;
@@ -424,15 +449,24 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
     const pct = percentualParaDecimal(descontoTexto);
     return pct === null ? 0 : descontoPercentual(subtotal - descontoItens, pct);
   })();
+  const vale = vales.find((v) => v.id === valeId) ?? null;
+  const plano = planejarPagamento({
+    totalCentavos: Math.max(0, subtotal - descontoItens - descontoPedido),
+    formas,
+    principal: { formaId: formaId || null, parcelas: aceitaParcelas(forma?.nome) ? parcelas : 1 },
+    extras: extras.map((e) => ({ formaId: e.formaId, valorCentavos: reaisParaCentavos(e.valorTexto) ?? 0, parcelas: aceitaParcelas(formas.find((f) => f.id === e.formaId)?.nome) ? e.parcelas : 1 })),
+    vale: vale ? { id: vale.id, saldoCentavos: vale.saldoCentavos } : null,
+  });
+  const dividido = extras.length > 0 || plano.valeCentavos > 0;
   const resumo = resumirCarrinho(
     itens,
-    { imposto, pagamento: forma?.taxa ?? 0, taxaFixaPagamentoCentavos: forma?.taxaFixaCentavos ?? 0, canal: canal?.taxa ?? 0, comissao: canal?.comissao ?? 0 },
+    { imposto, pagamento: plano.taxa, taxaFixaPagamentoCentavos: plano.taxaFixaCentavos, canal: canal?.taxa ?? 0, comissao: canal?.comissao ?? 0 },
     ctx,
     descontoPedido,
   );
   const semPreco = itens.filter((i) => i.preco_unitario_centavos === 0);
   const recebido = recebidoTexto.trim() ? reaisParaCentavos(recebidoTexto) : null;
-  const troco = recebido !== null ? recebido - resumo.total : null;
+  const troco = recebido !== null ? recebido - plano.restanteCentavos : null;
 
   const adicionar = useCallback(
     (p: PecaEstoque, v: VarianteEstoque, qtd = 1) => {
@@ -505,13 +539,16 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
     setErro(null);
     setRecuperada(false);
     setChave(crypto.randomUUID());
+    setParcelas(1);
+    setExtras([]);
+    setValeId(null);
     gravarJson(CHAVE_RASCUNHO, null);
   };
 
   const guardarEmEspera = () => {
     if (itens.length === 0) return;
     const rotulo = `${cliente?.nome ?? "Sem cliente"} · ${resumo.pecas} peça${resumo.pecas === 1 ? "" : "s"} · ${formatarMoeda(resumo.total)}`;
-    const nova: VendaEmEspera = { id: crypto.randomUUID(), rotulo, salvoEm: agora(), rascunho: { itens, formaId, canalId, clienteId, modoDesconto, descontoTexto, observacoes, chave, salvoEm: agora() } };
+    const nova: VendaEmEspera = { id: crypto.randomUUID(), rotulo, salvoEm: agora(), rascunho: { itens, formaId, canalId, clienteId, modoDesconto, descontoTexto, observacoes, chave, parcelas, extras, valeId, salvoEm: agora() } };
     const lista = [nova, ...espera].slice(0, 10);
     setEspera(lista);
     gravarJson(CHAVE_ESPERA, lista);
@@ -542,7 +579,11 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
       ...itens.map((i) => `${i.quantidade}x ${i.descricao}: ${formatarMoeda(i.quantidade * i.preco_unitario_centavos - i.desconto_centavos)}`),
       ...(descontoPedido > 0 ? [`Desconto: −${formatarMoeda(descontoPedido)}`] : []),
       `*Total: ${formatarMoeda(resumo.total)}*`,
-      ...(forma ? [`Pagamento: ${forma.nome}`] : []),
+      ...plano.pagamentos.map((p) => {
+        const nome = "devolucao_id" in p ? "Vale-troca" : (formas.find((f) => f.id === p.forma_pagamento_id)?.nome ?? "Pagamento");
+        return `${nome}${p.parcelas > 1 ? ` em ${p.parcelas}x` : ""}: ${formatarMoeda(p.valor_centavos)}`;
+      }),
+      ...(troco !== null && troco > 0 ? [`Troco: ${formatarMoeda(troco)}`] : []),
       "",
       "Obrigada pela preferência! 🤍",
     ];
@@ -552,7 +593,7 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
   const confirmar = () => {
     setErro(null);
     if (itens.length === 0) return setErro("O carrinho está vazio.");
-    if (!formaId) return setErro("Escolha a forma de pagamento.");
+    if (plano.erro) return setErro(plano.erro);
     if (itens.some((i) => i.desconto_centavos > i.quantidade * i.preco_unitario_centavos)) return setErro("Algum desconto de peça é maior que o valor dela.");
     if (descontoPedido > subtotal - descontoItens) return setErro("O desconto da venda é maior que o total.");
     if (resumo.semEstoque.length > 0 && !permitirNegativo) {
@@ -562,7 +603,8 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
     iniciar(async () => {
       const r = await confirmarVenda({
         chave,
-        forma_pagamento_id: formaId,
+        forma_pagamento_id: formaId || null,
+        pagamentos: plano.pagamentos,
         canal_id: canalId || null,
         cliente_id: clienteId || null,
         desconto_pedido_centavos: descontoPedido,
@@ -680,13 +722,96 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
                 })}
               </div>
             )}
-            {ehDinheiro(forma?.nome) && (
+            {aceitaParcelas(forma?.nome) && plano.restanteCentavos > 0 && (
+              <label className="mt-3 flex items-center justify-between gap-3 text-sm font-semibold">
+                Parcelas
+                <select className={`${CLASSE_ENTRADA} h-11 w-auto!`} value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))}>
+                  {Array.from({ length: 12 }, (_, k) => k + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? "À vista (1x)" : `${n}x de ${formatarMoeda(Math.round(plano.restanteCentavos / n))}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {ehDinheiro(forma?.nome) && plano.restanteCentavos > 0 && (
               <div className="mt-3 grid grid-cols-2 items-end gap-3">
-                <CampoMoeda rotulo="Valor recebido" valor={recebidoTexto} aoMudar={setRecebidoTexto} placeholder={centavosParaTexto(resumo.total)} />
+                <CampoMoeda rotulo="Valor recebido em dinheiro" valor={recebidoTexto} aoMudar={setRecebidoTexto} placeholder={centavosParaTexto(plano.restanteCentavos)} />
                 <p className="pb-2 text-sm">
                   {troco === null ? <span className="text-texto-suave">Troco aparece aqui</span> : troco < 0 ? <span className="font-semibold text-status-prejuizo">Faltam {formatarMoeda(-troco)}</span> : <>Troco: <strong className="numeros text-lg">{formatarMoeda(troco)}</strong></>}
                 </p>
               </div>
+            )}
+
+            {(extras.length > 0 || vales.length > 0) && (
+              <div className="mt-3 space-y-2 rounded-xl border border-linha bg-papel p-3">
+                {vales.length > 0 && (
+                  <label className="block text-xs font-semibold">
+                    Vale-troca
+                    <select className={`${CLASSE_ENTRADA} mt-1 h-11`} value={valeId ?? ""} onChange={(e) => setValeId(e.target.value || null)}>
+                      <option value="">Não usar</option>
+                      {vales.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.rotulo} · saldo {formatarMoeda(v.saldoCentavos)}
+                        </option>
+                      ))}
+                    </select>
+                    {plano.valeCentavos > 0 && <span className="mt-1 block font-normal text-texto-suave">Abate {formatarMoeda(plano.valeCentavos)} desta compra.</span>}
+                  </label>
+                )}
+                {extras.map((e, k) => {
+                  const f = formas.find((x) => x.id === e.formaId);
+                  return (
+                    <div key={e.chave} className="grid grid-cols-[minmax(0,1fr)_7.5rem_auto] items-end gap-2">
+                      <label className="text-xs font-semibold">
+                        {k === 0 ? "Parte paga em" : "Mais uma parte em"}
+                        <select className={`${CLASSE_ENTRADA} mt-1 h-11`} value={e.formaId} onChange={(ev) => setExtras((l) => l.map((x) => (x.chave === e.chave ? { ...x, formaId: ev.target.value } : x)))}>
+                          <option value="">Escolha</option>
+                          {formas.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.nome}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <CampoMoeda rotulo="Valor" valor={e.valorTexto} aoMudar={(t) => setExtras((l) => l.map((x) => (x.chave === e.chave ? { ...x, valorTexto: t } : x)))} placeholder="0,00" />
+                      <button type="button" className="flex size-11 items-center justify-center rounded-lg text-texto-suave hover:text-status-prejuizo" aria-label="Tirar esta parte" onClick={() => setExtras((l) => l.filter((x) => x.chave !== e.chave))}>
+                        <X size={16} aria-hidden />
+                      </button>
+                      {aceitaParcelas(f?.nome) && (
+                        <select className={`${CLASSE_ENTRADA} col-span-3 h-11`} value={e.parcelas} onChange={(ev) => setExtras((l) => l.map((x) => (x.chave === e.chave ? { ...x, parcelas: Number(ev.target.value) } : x)))} aria-label="Parcelas desta parte">
+                          {Array.from({ length: 12 }, (_, n) => n + 1).map((n) => (
+                            <option key={n} value={n}>
+                              {n === 1 ? "À vista (1x)" : `Em ${n}x`}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {dividido && (
+              <p className={`mt-2 text-sm ${plano.erro ? "font-semibold text-status-prejuizo" : "text-texto-suave"}`}>
+                {plano.erro ??
+                  (plano.restanteCentavos > 0 ? (
+                    <>
+                      O restante, <strong className="numeros text-texto">{formatarMoeda(plano.restanteCentavos)}</strong>, fica em {forma?.nome ?? "…"}.
+                    </>
+                  ) : (
+                    "As partes já cobrem o total."
+                  ))}
+              </p>
+            )}
+            {formas.length > 1 && extras.length < 3 && (
+              <button
+                type="button"
+                className="mt-2 min-h-11 text-sm font-semibold text-caramelo underline-offset-2 hover:underline"
+                onClick={() => setExtras((l) => [...l, { chave: crypto.randomUUID(), formaId: formas.find((f) => f.id !== formaId)?.id ?? "", valorTexto: "", parcelas: 1 }])}
+              >
+                + Dividir o pagamento em outra forma
+              </button>
             )}
           </section>
 
@@ -746,7 +871,7 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
                 <div className="space-y-1 rounded-lg bg-creme/70 p-3 text-xs text-texto-suave">
                   <p className="mb-1 font-semibold text-texto">Quanto sobra desta venda (estimativa)</p>
                   <Linha rotulo="Custo das peças" valor={formatarMoeda(resumo.pedido.centavos.cmv)} />
-                  <Linha rotulo={`Taxas e impostos (${formatarPercentual(resumo.dv)}${forma?.taxaFixaCentavos ? " + fixa" : ""})`} valor={formatarMoeda(resumo.pedido.centavos.variaveis)} />
+                  <Linha rotulo={`Taxas e impostos (${formatarPercentual(resumo.dv)}${plano.taxaFixaCentavos ? " + fixa" : ""})`} valor={formatarMoeda(resumo.pedido.centavos.variaveis)} />
                   <Linha rotulo={`Sobra da venda · margem de contribuição (${formatarPercentual(resumo.margemContribuicao)})`} valor={formatarMoeda(resumo.pedido.centavos.margemContribuicao)} forte />
                   <Linha rotulo="Parte das despesas da loja" valor={formatarMoeda(resumo.pedido.centavos.rateioFixo)} />
                   <Linha rotulo={`Lucro estimado (${formatarPercentual(resumo.margemResultado)})`} valor={formatarMoeda(resumo.pedido.centavos.resultadoEstimado)} forte alerta={resumo.pedido.centavos.resultadoEstimado < 0} />

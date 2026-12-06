@@ -104,6 +104,26 @@ Por item, gravado no momento da venda: `preco_unitario`, `desconto`, `custo_unit
 - Taxa fixa da forma de pagamento: uma vez por pedido, somada às variáveis.
 - Desconto no pedido: reduz receita, variáveis e rateio % proporcionalmente (usa DV/RF do primeiro item).
 
+## Pagamento em várias formas e vale-troca (P2, `src/lib/pdv/pagamentos.ts` e `registrar_venda_completa`)
+- O vale-troca paga primeiro (até o saldo), depois as partes digitadas em outras formas; a forma principal fica com o restante. A soma dos pagamentos é sempre igual ao total da venda (troco não entra).
+- Taxa do pedido = `Σ(valor_i × taxa_i) ÷ total` (vale não tem taxa), arredondada a 6 casas; taxas fixas das formas usadas somam. É o que vai para `taxa_pagamento_snapshot` e `taxa_fixa_pagamento_snapshot_centavos`.
+- Exemplo: R$ 50 no PIX (0%) + R$ 150 no crédito (4%) → `(5000 × 0 + 15000 × 0,04) ÷ 20000 = 0,03`.
+- Saldo do vale = valor da devolução − pagamentos com ele em pedidos não cancelados.
+
+## Trocas e devoluções (P2, `src/lib/pdv/devolucoes.ts` e `registrar_devolucao`)
+- Valor devolvido de um item = `(q × preço − desconto do item − D × (q × preço − desconto) ÷ Σ itens) × q devolvida ÷ q vendida`, arredondado ao centavo (meio para cima). Ex.: 3 peças de R$ 100 com R$ 30 de desconto no pedido → cada peça devolvida vale R$ 90.
+- Nos relatórios, a devolução entra como pedido ao contrário **no dia da devolução**, com os snapshots do pedido original (`pedidoDaDevolucao`): receita, impostos, taxas % e rateio voltam na proporção; o CMV volta só das peças que retornaram ao estoque (peça com defeito continua como custo); a taxa fixa da transação não volta. Não conta como pedido. `devolucoes` nos totais = receita líquida devolvida.
+- Pedido com devolução não pode ser cancelado (o estoque voltaria duas vezes).
+
+## Contas a pagar (P2, `gerar_contas_do_mes` e `src/lib/despesas/contas.ts`)
+- Cada despesa ativa gera no máximo uma conta por mês (`unique(despesa_id, competencia)`), a partir do mês de início: mensal todo mês; trimestral a cada 3 meses; anual no mês de início; semanal `valor × 52 ÷ 12`; única só no mês da data.
+- Vencimento = dia de vencimento da despesa (ou o dia da data de início), limitado ao último dia do mês.
+- Situação: paga (tem data de pagamento), atrasada (venceu antes de hoje), vence hoje, vence em breve (até 3 dias), a pagar.
+
+## Fechamento de caixa (P2, `src/lib/caixa/resumo.ts`)
+- Por forma: entrou (pagamentos das vendas concluídas do dia) − saiu (reembolsos de devoluções do dia) = líquido. Vale-troca aparece separado e não soma no recebido.
+- Dinheiro esperado na gaveta = `troco inicial + dinheiro recebido − dinheiro devolvido − retiradas`. Diferença = `contado − esperado`. "Dinheiro" = forma cujo nome contém "dinheiro".
+
 ## Estoque (igual à aba Estoque da planilha)
 - Saldo da variante = soma dos movimentos (entradas e devoluções positivas, vendas negativas, ajustes com sinal).
 - Situação: saldo ≤ 0 → **Sem estoque**; saldo ≤ mínimo → **Repor**; senão **Normal**. A peça mostra a pior situação entre suas cores e tamanhos.

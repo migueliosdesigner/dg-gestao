@@ -15,17 +15,14 @@ import type { ResultadoAcao } from "@/lib/acoes";
 import { formatarData, formatarMoeda } from "@/lib/formatos";
 import type { ResumoCliente } from "@/lib/pdv/pedidos";
 import type { Tables } from "@/lib/supabase/database.types";
+import { combinaBusca } from "@/lib/texto";
+import { formatarTelefone, linkWhatsApp } from "@/lib/whatsapp";
+import Link from "next/link";
 import { alternarCliente, excluirCliente, salvarCliente } from "./acoes";
 
 type LinhaCliente = Tables<"clientes">;
 export type ClienteDaLista = LinhaCliente & { resumo: ResumoCliente | null };
 
-/** Link do WhatsApp a partir do telefone (assume Brasil quando vier sem DDI). */
-export function linkWhatsapp(telefone: string | null): string | null {
-  const d = (telefone ?? "").replace(/\D/g, "");
-  if (d.length < 10) return null;
-  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}`;
-}
 
 function aniversarioNoMes(data: string | null, mes: number) {
   return !!data && Number(data.slice(5, 7)) === mes + 1;
@@ -63,8 +60,11 @@ export function FormCliente({ cliente, aoTerminar, aoSalvar }: { cliente: LinhaC
       <Campo rotulo="Endereço" name="endereco" defaultValue={c?.endereco ?? ""} erro={erro("endereco")} />
       <Campo rotulo="Cidade" name="cidade" defaultValue={c?.cidade ?? ""} erro={erro("cidade")} />
       <Campo rotulo="UF" name="uf" defaultValue={c?.uf ?? ""} erro={erro("uf")} maxLength={2} className="uppercase" />
-      <AreaTexto rotulo="Observações" name="observacoes" defaultValue={c?.observacoes ?? ""} classeEnvoltorio="sm:col-span-2" placeholder="Tamanhos que usa, cores preferidas, peças que pediu…" />
-      <div className="sm:col-span-2">
+      <Campo rotulo="Tamanhos que usa" name="tamanhos" defaultValue={c?.tamanhos ?? ""} erro={erro("tamanhos")} placeholder="Ex.: M, calça 40" />
+      <Campo rotulo="Gosta de" name="preferencias" defaultValue={c?.preferencias ?? ""} erro={erro("preferencias")} placeholder="Ex.: vestidos midi, tons terrosos" />
+      <AreaTexto rotulo="Observações" name="observacoes" defaultValue={c?.observacoes ?? ""} classeEnvoltorio="sm:col-span-2" placeholder="Peças que pediu, ajustes, como prefere ser atendida…" />
+      <div className="space-y-2 sm:col-span-2">
+        <CaixaMarcacao rotulo="Aceita receber novidades pelo WhatsApp" name="aceita_mensagens" defaultChecked={c?.aceita_mensagens ?? true} ajuda="Desmarque se ela pediu para não receber mensagens de promoção." />
         <CaixaMarcacao rotulo="Ativa" name="ativo" defaultChecked={c?.ativo ?? true} />
       </div>
       {!estado.ok && !estado.campos && <p className="text-sm text-erro sm:col-span-2">{estado.erro}</p>}
@@ -90,11 +90,10 @@ export function PainelClientes({ clientes }: { clientes: ClienteDaLista[] }) {
   const [ordem, setOrdem] = useState<"nome" | "total" | "recente">("nome");
   const [mes] = useState(() => new Date().getMonth());
 
-  const termo = busca.trim().toLowerCase();
   const filtrados = clientes
     .filter(
       (c) =>
-        (termo === "" || [c.nome, c.telefone, c.instagram, c.email, c.cidade].some((x) => x?.toLowerCase().includes(termo))) &&
+        combinaBusca(busca, [c.nome, c.telefone, c.telefone?.replace(/\D/g, ""), c.instagram, c.email, c.cidade, c.tamanhos]) &&
         (situacao === "todos" || (situacao === "aniversario" ? aniversarioNoMes(c.data_nascimento, mes) && c.ativo : situacao === "ativos" ? c.ativo : !c.ativo)),
     )
     .sort((a, b) =>
@@ -123,16 +122,17 @@ export function PainelClientes({ clientes }: { clientes: ClienteDaLista[] }) {
   };
 
   const contatos = (c: ClienteDaLista) => {
-    const wa = linkWhatsapp(c.telefone);
+    const wa = linkWhatsApp(c.telefone);
     return (
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-texto-suave">
         {wa ? (
           <a href={wa} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-texto">
-            <MessageCircle size={13} aria-hidden /> {c.telefone}
+            <MessageCircle size={13} aria-hidden /> {formatarTelefone(c.telefone)}
           </a>
         ) : (
           c.telefone
         )}
+        {c.tamanhos && <span>Veste {c.tamanhos}</span>}
         {c.instagram && (
           <a href={`https://instagram.com/${c.instagram}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-texto">
             <AtSign size={13} aria-hidden /> @{c.instagram}
@@ -156,7 +156,9 @@ export function PainelClientes({ clientes }: { clientes: ClienteDaLista[] }) {
   );
   const nome = (c: ClienteDaLista) => (
     <span className="font-semibold">
-      {c.nome}{" "}
+      <Link href={`/clientes/${c.id}`} className="underline-offset-2 hover:underline">
+        {c.nome}
+      </Link>{" "}
       {aniversarioNoMes(c.data_nascimento, mes) && (
         <span title={`Aniversário em ${formatarData(`${c.data_nascimento}T12:00:00`).slice(0, 5)}`} className="inline-flex align-middle text-caramelo">
           <Cake size={14} aria-label="Aniversário neste mês" />

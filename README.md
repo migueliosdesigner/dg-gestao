@@ -48,7 +48,7 @@ npm run typecheck
 1. Crie um projeto em supabase.com (região São Paulo).
 2. Authentication → Sign In / Providers → Email: desligue **Allow new users to sign up**.
 3. Authentication → Users → **Add user → Create new user**: seu e-mail e senha, com **Auto Confirm User** marcado.
-4. Aplique as migrations em ordem (0001 a 0009): cole cada arquivo de `supabase/migrations/` no SQL Editor, ou use `npx supabase login`, `npx supabase link --project-ref <ref>` e `npx supabase db push`. A 0007 é obrigatória em projetos criados depois de 30/05/2026 (o Supabase não libera mais as tabelas automaticamente). A 0009 guarda várias fotos por peça. A 0008 deixa a venda à prova de clique duplo e permite cadastrar a peça já com a quantidade; sem ela o sistema funciona, mas sem essas duas proteções.
+4. Aplique as migrations em ordem (0001 a 0010): cole cada arquivo de `supabase/migrations/` no SQL Editor, ou use `npx supabase login`, `npx supabase link --project-ref <ref>` e `npx supabase db push`. A 0007 é obrigatória em projetos criados depois de 30/05/2026 (o Supabase não libera mais as tabelas automaticamente). A 0009 guarda várias fotos por peça. A 0010 liga pagamento dividido, vale-troca, trocas e devoluções, contas a pagar, fechamento de caixa e a ficha da cliente. A 0008 deixa a venda à prova de clique duplo e permite cadastrar a peça já com a quantidade; sem ela o sistema funciona, mas sem essas duas proteções.
 5. Project Settings → API: copie a URL e a chave **anon/publishable** para o `.env.local`. A `service_role` não é usada pelo app.
 6. (Opcional) `npx supabase gen types typescript --project-id <ref> --schema public > src/lib/supabase/database.types.ts`.
 

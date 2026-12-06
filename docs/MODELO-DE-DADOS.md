@@ -52,8 +52,19 @@ produtos 1─N historico_precos N─1 eventos_recalculo
 - `metas` (migration 0006): `mes` (date, sempre dia 1), `faturamento_centavos` (> 0), `pecas` (opcional), `observacoes`, `owner_id`; única por `(owner_id, mes)`, RLS da dona. Gravada pelo Dashboard (upsert).
 - Relatórios e dashboard não usam views novas: leem `pedidos` + `pedido_itens` (snapshots), `movimentacoes_estoque`, `estoque_saldos` e `despesas`, em páginas de 1.000 linhas (o Supabase corta cada consulta em 1.000), e calculam no motor puro `src/lib/relatorios/`.
 
+## P0 a P2: colunas, tabelas e funções novas
+- 0008: `pedidos.chave_idempotencia` (única por dona); `registrar_venda_unica` (mesma chave = mesmo pedido); `salvar_produto_com_estoque` (cadastro com quantidade inicial por variante).
+- 0009: `produtos.fotos text[]` (até 8 caminhos no Storage; a primeira também vai em `imagem_url`).
+- 0010:
+  - `clientes.tamanhos`, `clientes.preferencias`, `clientes.aceita_mensagens`.
+  - `pedido_pagamentos` (pedido, forma ou vale, valor, parcelas, taxa e nome da forma no momento). A migration criou a linha equivalente para os pedidos antigos.
+  - `devolucoes` (pedido, tipo troca/devolução, destino reembolso/vale, forma do reembolso, valor, motivo, chave) e `devolucao_itens` (item do pedido, quantidade, voltou ao estoque, valor).
+  - `despesas.dia_vencimento` e `contas_pagar` (despesa de origem ou avulsa, competência = dia 1 do mês, vencimento, `pago_em`).
+  - `fechamentos_caixa` (um por dia: troco inicial, retiradas, esperado, contado, diferença calculada, resumo por forma).
+  - Funções: `registrar_venda_completa` (várias formas e vale, idempotente, taxa ponderada), `registrar_devolucao` (idempotente, valida o que ainda pode voltar, movimento `devolucao` para peças boas), `saldo_vale`, `gerar_contas_do_mes` (sem duplicar), e `cancelar_pedido` passa a recusar pedido com devolução.
+
 ## Segurança
 RLS forçado em todas as tabelas: `owner_id = auth.uid()`. `anon` sem acesso. Validado localmente (PGlite): outro usuário logado não vê nem altera nada; anônimo recebe "permission denied".
 
 ## Fora do escopo inicial (Fase 7, se necessário)
-`insumos`, `insumo_custos_historico`, `fichas_tecnicas`, `ficha_itens`, `combos/kits`, `contas_pagar/receber`. O modelo já comporta adicioná-las sem quebrar o existente.
+`insumos`, `insumo_custos_historico`, `fichas_tecnicas`, `ficha_itens`, `combos/kits`, `contas_receber`. O modelo já comporta adicioná-las sem quebrar o existente.

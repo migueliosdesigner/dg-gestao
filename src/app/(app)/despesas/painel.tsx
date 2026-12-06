@@ -53,6 +53,8 @@ function FormDespesa({ despesa, categorias, aoTerminar }: { despesa: LinhaDespes
           </option>
         ))}
       </Selecao>
+      <Campo rotulo="Começa em" name="data_referencia" type="date" defaultValue={despesa?.data_referencia ?? ""} erro={erro("data_referencia")} ajuda="Antes dessa data a despesa não entra no mês. Despesa única: o dia dela." />
+      <Campo rotulo="Vence todo dia" name="dia_vencimento" inputMode="numeric" placeholder="Ex.: 10" defaultValue={despesa?.dia_vencimento ?? ""} erro={erro("dia_vencimento")} ajuda="Usado nas contas a pagar. Vazio: o mesmo dia da data de início." />
       <Selecao rotulo="Tipo" name="tipo" defaultValue={despesa?.tipo ?? "fixa"} ajuda="Só despesas fixas entram no rateio do preço.">
         <option value="fixa">Fixa</option>
         <option value="variavel">Variável</option>

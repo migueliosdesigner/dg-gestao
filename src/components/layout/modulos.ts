@@ -13,6 +13,7 @@ import {
   Tag,
   Truck,
   Users,
+  Vault,
 } from "lucide-react";
 
 /** Operação do dia a dia primeiro; administração e configurações depois. */
@@ -32,10 +33,11 @@ export const MODULOS: Modulo[] = [
   { href: "/dashboard", grupo: "Dia a dia", nome: "Início", icone: Home, dica: "Como a loja está indo" },
   { href: "/pdv", grupo: "Dia a dia", nome: "Vendas", icone: ShoppingBag, dica: "Nova venda e pedidos" },
   { href: "/estoque", grupo: "Dia a dia", nome: "Estoque", icone: Boxes, dica: "Tamanhos, cores e quantidades" },
+  { href: "/caixa", grupo: "Dia a dia", nome: "Caixa do dia", icone: Vault, dica: "Fechar o caixa e conferir o dinheiro" },
   { href: "/clientes", grupo: "Dia a dia", nome: "Clientes", icone: Users, dica: "Contatos, WhatsApp e compras" },
   { href: "/tarefas", grupo: "Dia a dia", nome: "Agenda", icone: CalendarDays, dica: "Tarefas e compromissos" },
   { href: "/produtos", grupo: "Gestão", nome: "Peças e preços", icone: Tag, dica: "Cadastro e precificação" },
-  { href: "/despesas", grupo: "Gestão", nome: "Despesas", icone: Receipt, dica: "Contas da loja" },
+  { href: "/despesas", grupo: "Gestão", nome: "Despesas e contas", icone: Receipt, dica: "Contas a pagar e despesas fixas" },
   { href: "/relatorios", grupo: "Gestão", nome: "Relatórios e DRE", icone: BarChart3, dica: "Resultado financeiro e vendas" },
   { href: "/simuladores", grupo: "Gestão", nome: "Simuladores", icone: Calculator, dica: "Teste preço e desconto" },
   { href: "/fornecedores", grupo: "Gestão", nome: "Fornecedores", icone: Truck, dica: "Quem vende para a loja" },

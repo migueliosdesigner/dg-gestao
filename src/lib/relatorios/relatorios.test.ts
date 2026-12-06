@@ -5,7 +5,7 @@ import { despesasDoMes, montarDRE, type DespesaDRE } from "./dre";
 import { analisarGiro } from "./giro";
 import { progressoDoMes } from "./metas";
 import { deslocarMes, diasNoMes, limitesDoMes, nomeDoMes, ultimosMeses } from "./periodo";
-import { agruparVendas, analisarItens, exatoDoPedido, noPeriodo, resumirVendas, serieDiaria, totais, type PedidoAnalise } from "./vendas";
+import { agruparVendas, analisarItens, exatoDoPedido, noPeriodo, pedidoDaDevolucao, resumirVendas, serieDiaria, totais, type PedidoAnalise } from "./vendas";
 
 const base = { taxa_pagamento_snapshot: 0, taxa_fixa_pagamento_snapshot_centavos: 0, taxa_canal_snapshot: 0, comissao_snapshot: 0, imposto_snapshot: 0, rf_snapshot: 0.1, desconto_pedido_centavos: 0, cliente_id: null, canal_id: null };
 const itemA = { variante_id: "vA", produto_id: "A", descricao: "Blusa", quantidade: 2, preco_unitario_centavos: 10000, desconto_centavos: 0, custo_unitario_snapshot_centavos: 4000, fixo_por_peca_snapshot_centavos: 500 };
@@ -309,5 +309,31 @@ describe("painel do mês", () => {
     expect(p.fonteMC).toBe("tres_meses");
     expect(p.mcUsada).toBeCloseTo(16064 / 32600, 12);
     expect(p.variacaoReceita).toBe(-1);
+  });
+});
+
+describe("devoluções", () => {
+  const original: PedidoAnalise = { ...p1, itens: [{ ...itemA, id: "iA" }, { ...itemB, id: "iB" }] };
+
+  it("devolver 1 das 2 blusas do pedido 1 desfaz metade da parte da blusa, sem a taxa fixa", () => {
+    // Blusa no pedido: receita 18.833,33 → metade 9.416,67; impostos 6% = 565; taxas 5% = 470,83 (a fixa não volta);
+    // CMV 4.000 volta (peça boa); MC = −9.416,67 + 565 + 470,83 + 4.000 = −4.380,83; rateio = −941,67 − 500 = −1.441,67
+    const dev = pedidoDaDevolucao(original, { data: "2026-12-05T15:00:00Z", itens: [{ pedido_item_id: "iA", quantidade: 1, voltou_estoque: true }] });
+    expect(dev.data).toBe("2026-12-05T15:00:00Z");
+    expect(totais(exatoDoPedido(dev))).toMatchObject({ receita: -9417, devolucoes: 9417, impostos: -565, taxas: -471, cmv: -4000, margemContribuicao: -4381, rateio: -1442, pecas: -1 });
+  });
+
+  it("peça com defeito: o custo não volta", () => {
+    const dev = pedidoDaDevolucao(original, { data: "2026-12-05T15:00:00Z", itens: [{ pedido_item_id: "iA", quantidade: 1, voltou_estoque: false }] });
+    expect(totais(exatoDoPedido(dev))).toMatchObject({ receita: -9417, cmv: 0, margemContribuicao: -8381 });
+  });
+
+  it("devolução total zera a receita e não conta como pedido", () => {
+    const dev = pedidoDaDevolucao(original, { data: "2026-12-05T15:00:00Z", itens: [{ pedido_item_id: "iA", quantidade: 2, voltou_estoque: true }, { pedido_item_id: "iB", quantidade: 1, voltou_estoque: true }] });
+    const r = resumirVendas([original, dev]);
+    expect(r).toMatchObject({ pedidos: 1, receita: 0, cmv: 0, pecas: 0, devolucoes: 22600 });
+    // Sobra só a taxa fixa (50), que a operadora não devolve
+    expect(r.taxas).toBe(50);
+    expect(agruparVendas([dev], (p) => ({ chave: p.forma_pagamento_id ?? "-", nome: "" }))[0]!.pedidos).toBe(0);
   });
 });

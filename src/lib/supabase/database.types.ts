@@ -111,6 +111,9 @@ export type Database = {
           observacoes: string | null
           criado_em: string
           atualizado_em: string
+          tamanhos: string | null
+          preferencias: string | null
+          aceita_mensagens: boolean
         }
         Insert: {
           id?: string
@@ -129,6 +132,9 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           atualizado_em?: string
+          tamanhos?: string | null
+          preferencias?: string | null
+          aceita_mensagens?: boolean
         }
         Update: {
           id?: string
@@ -147,6 +153,9 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           atualizado_em?: string
+          tamanhos?: string | null
+          preferencias?: string | null
+          aceita_mensagens?: boolean
         }
         Relationships: []
       }
@@ -192,6 +201,66 @@ export type Database = {
         }
         Relationships: []
       }
+      contas_pagar: {
+        Row: {
+          id: string
+          owner_id: string
+          despesa_id: string | null
+          descricao: string
+          categoria_id: string | null
+          valor_centavos: number
+          competencia: string
+          vencimento: string
+          pago_em: string | null
+          observacoes: string | null
+          criado_em: string
+          atualizado_em: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          despesa_id?: string | null
+          descricao: string
+          categoria_id?: string | null
+          valor_centavos: number
+          competencia: string
+          vencimento: string
+          pago_em?: string | null
+          observacoes?: string | null
+          criado_em?: string
+          atualizado_em?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          despesa_id?: string | null
+          descricao?: string
+          categoria_id?: string | null
+          valor_centavos?: number
+          competencia?: string
+          vencimento?: string
+          pago_em?: string | null
+          observacoes?: string | null
+          criado_em?: string
+          atualizado_em?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contas_pagar_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "categorias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contas_pagar_despesa_id_fkey"
+            columns: ["despesa_id"]
+            isOneToOne: false
+            referencedRelation: "despesas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       despesas: {
         Row: {
           id: string
@@ -206,6 +275,7 @@ export type Database = {
           observacoes: string | null
           criado_em: string
           atualizado_em: string
+          dia_vencimento: number | null
         }
         Insert: {
           id?: string
@@ -220,6 +290,7 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           atualizado_em?: string
+          dia_vencimento?: number | null
         }
         Update: {
           id?: string
@@ -234,6 +305,7 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           atualizado_em?: string
+          dia_vencimento?: number | null
         }
         Relationships: [
           {
@@ -241,6 +313,111 @@ export type Database = {
             columns: ["categoria_id"]
             isOneToOne: false
             referencedRelation: "categorias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      devolucao_itens: {
+        Row: {
+          id: string
+          owner_id: string
+          devolucao_id: string
+          pedido_item_id: string
+          quantidade: number
+          voltou_estoque: boolean
+          valor_centavos: number
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          devolucao_id: string
+          pedido_item_id: string
+          quantidade: number
+          voltou_estoque?: boolean
+          valor_centavos: number
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          devolucao_id?: string
+          pedido_item_id?: string
+          quantidade?: number
+          voltou_estoque?: boolean
+          valor_centavos?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devolucao_itens_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "devolucoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_itens_pedido_item_id_fkey"
+            columns: ["pedido_item_id"]
+            isOneToOne: false
+            referencedRelation: "pedido_itens"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      devolucoes: {
+        Row: {
+          id: string
+          owner_id: string
+          numero: number
+          pedido_id: string
+          data: string
+          tipo: string
+          destino: string
+          forma_pagamento_id: string | null
+          valor_centavos: number
+          motivo: string | null
+          chave_idempotencia: string | null
+          criado_em: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          numero?: never
+          pedido_id: string
+          data?: string
+          tipo: string
+          destino: string
+          forma_pagamento_id?: string | null
+          valor_centavos: number
+          motivo?: string | null
+          chave_idempotencia?: string | null
+          criado_em?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          numero?: never
+          pedido_id?: string
+          data?: string
+          tipo?: string
+          destino?: string
+          forma_pagamento_id?: string | null
+          valor_centavos?: number
+          motivo?: string | null
+          chave_idempotencia?: string | null
+          criado_em?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devolucoes_forma_pagamento_id_fkey"
+            columns: ["forma_pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "formas_pagamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucoes_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "pedidos"
             referencedColumns: ["id"]
           },
         ]
@@ -278,6 +455,51 @@ export type Database = {
           aprovados?: string[]
           criado_em?: string
           revisado_em?: string | null
+        }
+        Relationships: []
+      }
+      fechamentos_caixa: {
+        Row: {
+          id: string
+          owner_id: string
+          dia: string
+          abertura_centavos: number
+          retiradas_centavos: number
+          esperado_dinheiro_centavos: number
+          contado_dinheiro_centavos: number
+          diferenca_centavos: number | null
+          resumo: Json
+          observacoes: string | null
+          criado_em: string
+          atualizado_em: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          dia: string
+          abertura_centavos?: number
+          retiradas_centavos?: number
+          esperado_dinheiro_centavos: number
+          contado_dinheiro_centavos: number
+          diferenca_centavos?: never
+          resumo?: Json
+          observacoes?: string | null
+          criado_em?: string
+          atualizado_em?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          dia?: string
+          abertura_centavos?: number
+          retiradas_centavos?: number
+          esperado_dinheiro_centavos?: number
+          contado_dinheiro_centavos?: number
+          diferenca_centavos?: never
+          resumo?: Json
+          observacoes?: string | null
+          criado_em?: string
+          atualizado_em?: string
         }
         Relationships: []
       }
@@ -565,6 +787,67 @@ export type Database = {
             columns: ["variante_id"]
             isOneToOne: false
             referencedRelation: "produto_variantes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pedido_pagamentos: {
+        Row: {
+          id: string
+          owner_id: string
+          pedido_id: string
+          forma_pagamento_id: string | null
+          devolucao_id: string | null
+          valor_centavos: number
+          parcelas: number
+          taxa_snapshot: number
+          taxa_fixa_snapshot_centavos: number
+          forma_nome_snapshot: string | null
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          pedido_id: string
+          forma_pagamento_id?: string | null
+          devolucao_id?: string | null
+          valor_centavos: number
+          parcelas?: number
+          taxa_snapshot?: number
+          taxa_fixa_snapshot_centavos?: number
+          forma_nome_snapshot?: string | null
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          pedido_id?: string
+          forma_pagamento_id?: string | null
+          devolucao_id?: string | null
+          valor_centavos?: number
+          parcelas?: number
+          taxa_snapshot?: number
+          taxa_fixa_snapshot_centavos?: number
+          forma_nome_snapshot?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pedido_pagamentos_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "devolucoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pedido_pagamentos_forma_pagamento_id_fkey"
+            columns: ["forma_pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "formas_pagamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pedido_pagamentos_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "pedidos"
             referencedColumns: ["id"]
           },
         ]
@@ -882,11 +1165,29 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      gerar_contas_do_mes: {
+        Args: {
+          p_mes: string
+        }
+        Returns: number
+      }
       importar_planilha: {
         Args: {
           p_dados: Json
         }
         Returns: Json
+      }
+      registrar_devolucao: {
+        Args: {
+          p_chave: string
+          p_pedido_id: string
+          p_itens: Json
+          p_tipo: string
+          p_destino: string
+          p_forma_pagamento_id?: string
+          p_motivo?: string
+        }
+        Returns: string
       }
       registrar_entrada: {
         Args: {
@@ -909,6 +1210,19 @@ export type Database = {
         }
         Returns: string
       }
+      registrar_venda_completa: {
+        Args: {
+          p_chave: string
+          p_itens: Json
+          p_pagamentos: Json
+          p_canal_id?: string
+          p_cliente_id?: string
+          p_desconto_pedido_centavos?: number
+          p_permitir_estoque_negativo?: boolean
+          p_observacoes?: string
+        }
+        Returns: string
+      }
       registrar_venda_unica: {
         Args: {
           p_chave: string
@@ -921,6 +1235,12 @@ export type Database = {
           p_observacoes?: string
         }
         Returns: string
+      }
+      saldo_vale: {
+        Args: {
+          p_devolucao_id: string
+        }
+        Returns: number
       }
       salvar_produto: {
         Args: {

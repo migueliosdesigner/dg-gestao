@@ -46,6 +46,9 @@ export const esquemaDespesa = z.object({
   tipo: z.enum(["fixa", "variavel"]).default("fixa"),
   ativa: zBooleano,
   observacoes: zTextoOpcional(),
+  /** Desde quando a despesa existe (recorrente) ou o dia dela (única). Vazio: hoje. */
+  data_referencia: zTextoOpcional(10).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").nullable()),
+  dia_vencimento: zInteiro({ rotulo: "o dia do vencimento", minimo: 1 }).pipe(z.number().max(31, "Use um dia de 1 a 31.").nullable()),
 });
 export type DadosDespesa = z.output<typeof esquemaDespesa>;
 
@@ -157,4 +160,14 @@ export const esquemaPrecoRapido = z.object({
   id: z.uuid(),
   preco_praticado_centavos: zMoeda({ obrigatorio: true, permitirZero: false, rotulo: "o preço" }),
   preco_esperado_centavos: z.number().int().nullable(),
+});
+
+/** Conta a pagar avulsa ou ajuste de uma conta gerada (ex.: a conta de luz veio diferente). */
+export const esquemaConta = z.object({
+  id: zIdOpcional,
+  descricao: zTextoObrigatorio("a descrição", 120),
+  valor_centavos: zMoeda({ obrigatorio: true, rotulo: "o valor" }),
+  vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Escolha o vencimento."),
+  categoria_id: zIdOpcional,
+  observacoes: zTextoOpcional(300),
 });

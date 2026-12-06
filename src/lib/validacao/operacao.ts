@@ -16,6 +16,9 @@ export const esquemaCliente = z.object({
   data_nascimento: zTextoOpcional(10).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").nullable()),
   ativo: zBooleano,
   observacoes: zTextoOpcional(),
+  tamanhos: zTextoOpcional(60),
+  preferencias: zTextoOpcional(300),
+  aceita_mensagens: zBooleano,
 });
 export type DadosCliente = z.output<typeof esquemaCliente>;
 
@@ -110,7 +113,17 @@ export const esquemaVenda = z
   .object({
     /** Gerada no navegador para cada venda: repetir o envio não grava duas vezes. */
     chave: z.uuid().optional(),
-    forma_pagamento_id: z.uuid("Escolha a forma de pagamento."),
+    /** Forma única (fluxo antigo). Com `pagamentos`, fica a forma principal só para o caso de o banco não ter a 0010. */
+    forma_pagamento_id: z.uuid("Escolha a forma de pagamento.").nullable().default(null),
+    pagamentos: z
+      .array(
+        z.union([
+          z.object({ forma_pagamento_id: z.uuid(), valor_centavos: z.number().int().positive(), parcelas: z.number().int().min(1).max(24).default(1) }),
+          z.object({ devolucao_id: z.uuid(), valor_centavos: z.number().int().positive(), parcelas: z.literal(1).default(1) }),
+        ]),
+      )
+      .max(6, "No máximo 6 partes no pagamento.")
+      .optional(),
     canal_id: z.uuid().nullable().default(null),
     cliente_id: z.uuid().nullable().default(null),
     desconto_pedido_centavos: z.number().int().nonnegative("O desconto não pode ser negativo.").default(0),
@@ -132,7 +145,12 @@ export const esquemaVenda = z
   .refine((v) => v.desconto_pedido_centavos <= v.itens.reduce((t, i) => t + i.quantidade * i.preco_unitario_centavos - i.desconto_centavos, 0), {
     message: "O desconto do pedido é maior que o total.",
     path: ["desconto_pedido_centavos"],
-  });
+  })
+  .refine((v) => v.forma_pagamento_id || v.pagamentos?.length, { message: "Escolha a forma de pagamento.", path: ["forma_pagamento_id"] })
+  .refine(
+    (v) => !v.pagamentos?.length || v.pagamentos.reduce((t, p) => t + p.valor_centavos, 0) === v.itens.reduce((t, i) => t + i.quantidade * i.preco_unitario_centavos - i.desconto_centavos, 0) - v.desconto_pedido_centavos,
+    { message: "As partes do pagamento não fecham com o total da venda.", path: ["pagamentos"] },
+  );
 export type DadosVenda = z.output<typeof esquemaVenda>;
 
 /** Meta do mês: mês "AAAA-MM", faturamento em reais (obrigatório, > 0) e peças (opcional). */
@@ -142,3 +160,18 @@ export const esquemaMeta = z.object({
   pecas: zInteiro({ rotulo: "a meta de peças" }),
   observacoes: zTextoOpcional(300),
 });
+
+/** Troca ou devolução de peças de um pedido concluído. */
+export const esquemaDevolucao = z
+  .object({
+    chave: z.uuid(),
+    pedido_id: z.uuid(),
+    tipo: z.enum(["devolucao", "troca"]),
+    destino: z.enum(["reembolso", "vale"]),
+    forma_pagamento_id: z.uuid().nullable().default(null),
+    motivo: zTextoOpcional(300),
+    itens: z
+      .array(z.object({ pedido_item_id: z.uuid(), quantidade: z.number().int().positive().max(10000), voltou_estoque: z.boolean().default(true) }))
+      .min(1, "Escolha ao menos uma peça."),
+  })
+  .refine((d) => d.destino === "vale" || d.forma_pagamento_id, { message: "Escolha como o dinheiro volta para a cliente.", path: ["forma_pagamento_id"] });

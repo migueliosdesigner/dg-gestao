@@ -6,7 +6,7 @@ import type { StatusRentabilidade } from "@/lib/financeiro/status";
 import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
 import type { DespesaDRE } from "@/lib/relatorios/dre";
 import type { MovimentoGiro } from "@/lib/relatorios/giro";
-import type { PedidoAnalise } from "@/lib/relatorios/vendas";
+import { pedidoDaDevolucao, type PedidoAnalise } from "@/lib/relatorios/vendas";
 import type { ClienteSupabase } from "@/lib/supabase/sessao";
 import { partesSP } from "@/lib/tarefas/datas";
 import { buscarTodas, exigir } from "./consultas";
@@ -65,7 +65,7 @@ export interface DadosAnalise {
 const n = (v: number | string | null) => (v === null ? null : Number(v));
 
 const COLUNAS_PEDIDO =
-  "id, numero, data, status, cliente_id, forma_pagamento_id, canal_id, desconto_pedido_centavos, taxa_pagamento_snapshot, taxa_fixa_pagamento_snapshot_centavos, taxa_canal_snapshot, comissao_snapshot, imposto_snapshot, rf_snapshot, pedido_itens(variante_id, descricao_snapshot, quantidade, preco_unitario_centavos, desconto_centavos, custo_unitario_snapshot_centavos, fixo_por_peca_snapshot_centavos)";
+  "id, numero, data, status, cliente_id, forma_pagamento_id, canal_id, desconto_pedido_centavos, taxa_pagamento_snapshot, taxa_fixa_pagamento_snapshot_centavos, taxa_canal_snapshot, comissao_snapshot, imposto_snapshot, rf_snapshot, pedido_itens(id, variante_id, descricao_snapshot, quantidade, preco_unitario_centavos, desconto_centavos, custo_unitario_snapshot_centavos, fixo_por_peca_snapshot_centavos)";
 
 /** Pedidos concluídos e cancelados (rascunhos não) a partir de `desde` ("AAAA-MM-DD" em São Paulo; null = todos). */
 function buscarLinhasPedidos(supabase: ClienteSupabase, desde: string | null) {
@@ -96,6 +96,7 @@ function pedidoDeLinha(p: LinhaPedido, produtoDaVariante: ReadonlyMap<string, st
     imposto_snapshot: Number(p.imposto_snapshot),
     rf_snapshot: Number(p.rf_snapshot),
     itens: (p.pedido_itens ?? []).map((i) => ({
+      id: i.id,
       variante_id: i.variante_id,
       produto_id: produtoDaVariante.get(i.variante_id) ?? null,
       descricao: i.descricao_snapshot,
@@ -108,13 +109,39 @@ function pedidoDeLinha(p: LinhaPedido, produtoDaVariante: ReadonlyMap<string, st
   };
 }
 
-/** Só os pedidos (sem produto de cada item), para resumos rápidos como o dos simuladores. */
+/**
+ * Devoluções a partir de `desde`, cada uma com o pedido original inteiro (que pode ser de antes do período).
+ * Sem a migration 0010 (tabela ausente), nenhuma.
+ */
+async function buscarDevolucoes(supabase: ClienteSupabase, desde: string | null) {
+  let q = supabase.from("devolucoes").select(`id, data, devolucao_itens(pedido_item_id, quantidade, voltou_estoque), pedidos(${COLUNAS_PEDIDO})`);
+  if (desde) q = q.gte("data", `${desde}T00:00:00-03:00`);
+  const r = await q.order("data").limit(5000);
+  return r.error ? [] : r.data;
+}
+
+/** Pedidos do período mais as devoluções do período como pedidos ao contrário. */
+async function pedidosComDevolucoes(supabase: ClienteSupabase, desde: string | null, produtoDaVariante: () => ReadonlyMap<string, string>) {
+  const [linhas, devs] = await Promise.all([buscarLinhasPedidos(supabase, desde), buscarDevolucoes(supabase, desde)]);
+  return () => {
+    const mapa = produtoDaVariante();
+    const pedidos = linhas.map((p) => pedidoDeLinha(p, mapa));
+    for (const d of devs) {
+      if (!d.pedidos || d.pedidos.status !== "concluido") continue;
+      pedidos.push(pedidoDaDevolucao(pedidoDeLinha(d.pedidos, mapa), { data: d.data, itens: d.devolucao_itens }));
+    }
+    return pedidos;
+  };
+}
+
+/** Só os pedidos (sem produto de cada item), para resumos rápidos como o dos simuladores. Já descontam as devoluções. */
 export async function carregarPedidosAnalise(supabase: ClienteSupabase, desde: string | null): Promise<PedidoAnalise[]> {
-  return (await buscarLinhasPedidos(supabase, desde)).map((p) => pedidoDeLinha(p, new Map()));
+  return (await pedidosComDevolucoes(supabase, desde, () => new Map()))();
 }
 
 /** Pedidos a partir de `desde` ("AAAA-MM-DD" em São Paulo; null = todos) e o resto que os relatórios usam. */
 export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde: string | null }): Promise<DadosAnalise> {
+  let produtoDaVariante: ReadonlyMap<string, string> = new Map();
   const [loja, produtos, categorias, variantes, saldos, movs, pedidos, despesas, metas, clientes] = await Promise.all([
     carregarLoja(supabase),
     supabase.from("produtos").select("*").order("nome").then((r) => exigir(r, "produtos")),
@@ -122,17 +149,17 @@ export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde
     supabase.from("produto_variantes").select("id, produto_id, ativo").then((r) => exigir(r, "variantes")),
     supabase.from("estoque_saldos").select("variante_id, produto_id, sku, tamanho, cor, estoque_minimo, saldo").then((r) => exigir(r, "estoque")),
     buscarTodas(
-      (de, ate) => supabase.from("movimentacoes_estoque").select("variante_id, tipo, quantidade, data, pedido_id").order("data").order("id").range(de, ate),
+      (de, ate) => supabase.from("movimentacoes_estoque").select("variante_id, tipo, quantidade, data, pedido_id, documento").order("data").order("id").range(de, ate),
       "movimentações",
     ),
-    buscarLinhasPedidos(supabase, opcoes.desde),
+    pedidosComDevolucoes(supabase, opcoes.desde, () => produtoDaVariante),
     supabase.from("despesas").select("descricao, valor_centavos, periodicidade, tipo, ativa, data_referencia, categoria_id").then((r) => exigir(r, "despesas")),
     supabase.from("metas").select("mes, faturamento_centavos, pecas, observacoes").order("mes").then((r) => exigir(r, "metas")),
     supabase.from("clientes").select("id, nome").then((r) => exigir(r, "clientes")),
   ]);
 
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
-  const produtoDaVariante = new Map(variantes.map((v) => [v.id, v.produto_id]));
+  produtoDaVariante = new Map(variantes.map((v) => [v.id, v.produto_id]));
   const varianteAtiva = new Map(variantes.map((v) => [v.id, v.ativo]));
 
   const listaVariantes: VarianteAnalise[] = saldos
@@ -151,7 +178,8 @@ export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde
   for (const v of listaVariantes) if (v.ativo && v.saldo > 0) saldoProduto.set(v.produto_id, (saldoProduto.get(v.produto_id) ?? 0) + v.saldo);
 
   // Vendas canceladas geram "devolução" com o mesmo pedido: a saída delas não conta como venda.
-  const cancelados = new Set(movs.filter((m) => m.tipo === "devolucao" && m.pedido_id).map((m) => m.pedido_id!));
+  // (Troca e devolução parcial também geram "devolucao", mas com outro documento: o pedido continua valendo.)
+  const cancelados = new Set(movs.filter((m) => m.tipo === "devolucao" && m.pedido_id && m.documento === "Cancelamento").map((m) => m.pedido_id!));
   const movimentos: MovimentoGiro[] = [];
   const ultimaVenda: Record<string, string> = {};
   for (const m of movs) {
@@ -162,10 +190,10 @@ export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde
     if (m.tipo === "saida" && !(m.pedido_id && cancelados.has(m.pedido_id)) && (!ultimaVenda[produto] || dia > ultimaVenda[produto]!)) ultimaVenda[produto] = dia;
   }
 
-  const listaPedidos = pedidos.map((p) => pedidoDeLinha(p, produtoDaVariante));
+  const listaPedidos = pedidos();
   // A última venda também vem dos pedidos concluídos carregados (caso falte o movimento de estoque de alguma venda).
   for (const p of listaPedidos) {
-    if (p.status !== "concluido") continue;
+    if (p.status !== "concluido" || p.devolucao) continue;
     const dia = partesSP(p.data).dia;
     for (const i of p.itens) if (i.produto_id && (!ultimaVenda[i.produto_id] || dia > ultimaVenda[i.produto_id]!)) ultimaVenda[i.produto_id] = dia;
   }
