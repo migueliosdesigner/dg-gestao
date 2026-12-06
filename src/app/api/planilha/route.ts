@@ -19,7 +19,8 @@ export async function GET() {
       },
     });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "erro desconhecido";
-    return new Response(`Não foi possível gerar a planilha: ${msg}`, { status: 500 });
+    // Detalhe técnico só no log do servidor; a resposta não expõe mensagens do banco.
+    console.error("[planilha] falha ao gerar:", e);
+    return new Response("Não foi possível gerar a planilha agora. Tente de novo em instantes.", { status: 500 });
   }
 }

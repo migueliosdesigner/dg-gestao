@@ -3,6 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BoasVindas, type PassoBoasVindas } from "@/components/comum/boas-vindas";
 import { BarrasHorizontais, Colunas, Progresso } from "@/components/graficos/barras";
+import type { Graficos } from "@/lib/relatorios/graficos";
+import { SecaoGraficos } from "./graficos";
 import { Cartao, CabecalhoCartao, CartaoKpi } from "@/components/ui/cartao";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { Explicacao } from "@/components/ui/explicacao";
@@ -101,8 +103,13 @@ export function PainelDashboard({
   contasAtrasadas,
   contasVencendo,
   passos,
+  graficos,
+  conferencia,
 }: {
   painel: Painel;
+  graficos: Graficos;
+  /** Conferência automática do banco (conferir_integridade): código → casos e valor. */
+  conferencia: Record<string, { quantidade: number; centavos: number }>;
   hoje: string;
   meta: MetaMes | null;
   saudacao: string;
@@ -115,11 +122,12 @@ export function PainelDashboard({
   const proximo = deslocarMes(p.mes, 1);
   const g = p.progresso;
   const a = p.alertas;
-  const totalAlertas = a.variantesRepor + a.variantesSemEstoque + a.reajustesPendentes + a.prejuizo + a.abaixoMargem + a.semPreco + a.tarefasAtrasadas.length + contasAtrasadas.quantidade + contasVencendo.quantidade;
+  const cf = (c: string) => conferencia[c] ?? { quantidade: 0, centavos: 0 };
+  const totalConferencia = cf("estoque_negativo").quantidade + cf("pagamento_divergente").quantidade + cf("abaixo_do_custo").quantidade + cf("preco_alterado").quantidade;
+  const totalAlertas = totalConferencia + a.variantesRepor + a.variantesSemEstoque + a.reajustesPendentes + a.prejuizo + a.abaixoMargem + a.semPreco + a.tarefasAtrasadas.length + contasAtrasadas.quantidade + contasVencendo.quantidade;
   const semVendas = p.atual.pedidos === 0;
   const doMesAnterior = p.meses.find((m) => m.mes === p.mesAnterior);
   const ehMesAtual = p.mes === mesAtual;
-  const seisMesesVazios = p.meses.every((m) => m.pedidos === 0);
 
   return (
     <>
@@ -321,6 +329,16 @@ export function PainelDashboard({
                   }
                 />
               )}
+              {cf("pagamento_divergente").quantidade > 0 && (
+                <Alerta href="/pdv/pedidos" icone={AlertTriangle} tom="erro" quantidade={cf("pagamento_divergente").quantidade} texto={`Vendas com pagamento que não fecha com o total (${formatarMoeda(cf("pagamento_divergente").centavos)} de diferença)`} />
+              )}
+              {cf("estoque_negativo").quantidade > 0 && <Alerta href="/estoque" icone={PackageX} tom="erro" quantidade={cf("estoque_negativo").quantidade} texto="Tamanhos/cores com estoque negativo: confira a contagem" />}
+              {cf("abaixo_do_custo").quantidade > 0 && (
+                <Alerta href="/pdv/pedidos" icone={BadgePercent} tom="erro" quantidade={cf("abaixo_do_custo").quantidade} texto={`Peças vendidas abaixo do custo nos últimos 30 dias (${formatarMoeda(cf("abaixo_do_custo").centavos)} de prejuízo)`} />
+              )}
+              {cf("preco_alterado").quantidade > 0 && (
+                <Alerta href="/pdv/pedidos" icone={BadgePercent} tom="neutro" quantidade={cf("preco_alterado").quantidade} texto={`Peças vendidas com preço diferente da tabela nos últimos 30 dias (${formatarMoeda(cf("preco_alterado").centavos)} a menos)`} />
+              )}
               {a.variantesSemEstoque > 0 && <Alerta href="/estoque" icone={PackageX} tom="erro" quantidade={a.variantesSemEstoque} texto="Tamanhos/cores sem estoque" />}
               {a.variantesRepor > 0 && <Alerta href="/estoque" icone={ShoppingBag} tom="alerta" quantidade={a.variantesRepor} texto="Tamanhos/cores para repor" />}
               {a.reajustesPendentes > 0 && <Alerta href="/reajustes" icone={TrendingUp} tom="alerta" quantidade={a.reajustesPendentes} texto="Reajustes de preço para revisar" />}
@@ -410,83 +428,13 @@ export function PainelDashboard({
       </div>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Cartao>
-          <CabecalhoCartao titulo="Últimos 6 meses" descricao={seisMesesVazios ? undefined : "Faturamento (barra) e resultado do mês (traço)."} />
-          {seisMesesVazios ? (
-            <p className="px-5 py-4 text-sm text-texto-suave">A evolução aparece aqui depois das primeiras vendas.</p>
-          ) : (
-            <Colunas
-              legenda={["Faturamento", "Resultado"]}
-              formatar={formatarMoeda}
-              colunas={p.meses.map((m) =>
-                m.pedidos === 0
-                  ? {
-                      chave: m.mes,
-                      rotulo: nomeDoMes(m.mes, true),
-                      titulo: `${maiuscula(nomeDoMes(m.mes))}: nenhuma venda registrada`,
-                      valor: 0,
-                    }
-                  : {
-                      chave: m.mes,
-                      rotulo: nomeDoMes(m.mes, true),
-                      titulo: `${maiuscula(nomeDoMes(m.mes))}: ${formatarMoeda(m.receita)}, resultado ${formatarMoeda(m.resultado)}`,
-                      valor: m.receita,
-                      secundario: m.resultado,
-                    },
-              )}
-            />
-          )}
-        </Cartao>
-
-        <Cartao>
-          <CabecalhoCartao
-            titulo="Despesas do mês"
-            descricao={
-              <span className="flex items-center gap-1.5">
-                Por categoria, do cadastro <Selo tipo="estimado" />
-              </span>
-            }
-          />
-          {p.dre.despesas.porCategoria.length === 0 ? (
-            <div className="px-5 py-4 text-sm text-texto-suave">
-              Nenhuma despesa cadastrada.{" "}
-              <Link href="/despesas" className="font-semibold text-marrom underline-offset-4 hover:underline">
-                Cadastrar
-              </Link>
-            </div>
-          ) : (
-            <BarrasHorizontais
-              formatar={formatarMoeda}
-              cor="bg-status-abaixo"
-              itens={p.dre.despesas.porCategoria.map((x) => ({
-                chave: x.categoria,
-                rotulo: x.categoria,
-                valor: x.centavos,
-                href: "/despesas",
-              }))}
-            />
-          )}
-        </Cartao>
-
         {semVendas ? (
           <Cartao className="md:col-span-2 xl:col-span-1">
             <CabecalhoCartao titulo="Vendas em detalhe" />
-            <p className="px-5 py-4 text-sm text-texto-suave">Com vendas no mês, aqui aparecem as formas de pagamento, os canais, as peças mais vendidas e as mais lucrativas.</p>
+            <p className="px-5 py-4 text-sm text-texto-suave">Com vendas no mês, aqui aparecem os canais de venda. Os demais gráficos estão em Análises, logo abaixo.</p>
           </Cartao>
         ) : (
           <>
-            <Cartao>
-              <CabecalhoCartao titulo="Por forma de pagamento" descricao="Faturamento do mês" />
-              <BarrasHorizontais
-                formatar={formatarMoeda}
-                itens={p.porForma.map((x) => ({
-                  chave: x.chave,
-                  rotulo: x.nome,
-                  valor: x.receita,
-                  detalhe: `${x.pedidos} pedido(s) · taxas ${formatarMoeda(x.taxas)}`,
-                }))}
-              />
-            </Cartao>
             {p.porCanal.length > 1 && (
               <Cartao>
                 <CabecalhoCartao titulo="Por canal de venda" descricao="Faturamento do mês" />
@@ -501,31 +449,6 @@ export function PainelDashboard({
                 />
               </Cartao>
             )}
-            <Cartao>
-              <CabecalhoCartao titulo="Mais vendidas" descricao="Peças vendidas no mês" />
-              <BarrasHorizontais
-                formatar={(v) => `${formatarNumero(v)} pç`}
-                itens={p.maisVendidos.map((x) => ({
-                  chave: x.chave,
-                  rotulo: x.nome,
-                  valor: x.pecas,
-                  detalhe: `${formatarMoeda(x.receita)} faturados`,
-                }))}
-              />
-            </Cartao>
-            <Cartao>
-              <CabecalhoCartao titulo="Mais lucrativas" descricao="Resultado das vendas do mês, depois do rateio" />
-              <BarrasHorizontais
-                formatar={formatarMoeda}
-                cor="bg-status-dentro"
-                itens={[...p.maisLucrativos, ...p.menosLucrativos].map((x) => ({
-                  chave: x.chave,
-                  rotulo: x.nome,
-                  valor: x.resultado,
-                  detalhe: `margem ${formatarPercentual(x.resultadoPercentual, 1)} · ${x.pecas} pç`,
-                }))}
-              />
-            </Cartao>
           </>
         )}
 
@@ -553,6 +476,8 @@ export function PainelDashboard({
           />
         </Cartao>
       </div>
+
+      <SecaoGraficos g={graficos} mes={p.mes} />
     </>
   );
 }

@@ -23,29 +23,40 @@ export async function confirmarVenda(dados: unknown): Promise<ResultadoAcao<{ id
     p_permitir_estoque_negativo: d.permitir_estoque_negativo,
     p_observacoes: d.observacoes ?? undefined,
   };
-  const pagamentos = d.pagamentos ?? (d.forma_pagamento_id ? null : []);
-  // Pagamento em várias formas e vale-troca (migration 0010). Banco antigo: só uma forma, sem vale.
-  let r = d.chave && pagamentos?.length ? await sessao.supabase.rpc("registrar_venda_completa", { p_chave: d.chave, p_pagamentos: pagamentos, ...comuns }) : null;
-  if (r && funcaoAusente(r.error)) {
-    const formas = pagamentos!.filter((p) => "forma_pagamento_id" in p);
-    if (formas.length !== pagamentos!.length || formas.length > 1)
-      return { ok: false, erro: "Pagamento dividido e vale-troca precisam da atualização do banco (migration 0010). Por enquanto, use uma forma só." };
-    r = null;
-  }
-  if (!r) {
-    const forma = d.forma_pagamento_id ?? (pagamentos?.[0] && "forma_pagamento_id" in pagamentos[0] ? pagamentos[0].forma_pagamento_id : null);
-    if (!forma) return { ok: false, erro: "Escolha a forma de pagamento." };
-    const args = { ...comuns, p_forma_pagamento_id: forma };
-    // Com chave, o banco grava uma vez só mesmo se o envio se repetir (migration 0008).
-    r = d.chave ? await sessao.supabase.rpc("registrar_venda_unica", { p_chave: d.chave, ...args }) : null;
-    if (!r || funcaoAusente(r.error)) r = await sessao.supabase.rpc("registrar_venda", args);
-  }
+  // Toda venda passa por registrar_venda_completa (migration 0010/0011): idempotente pela chave,
+  // recusa a mesma chave com dados diferentes e grava pedido, itens, pagamentos e estoque numa transação.
+  const total = totalVenda(d);
+  const pagamentos = d.pagamentos?.length
+    ? d.pagamentos
+    : d.forma_pagamento_id && total > 0
+      ? [{ forma_pagamento_id: d.forma_pagamento_id, valor_centavos: total, parcelas: 1 }]
+      : [];
+  if (total > 0 && pagamentos.length === 0) return { ok: false, erro: "Escolha a forma de pagamento." };
+  const r = await sessao.supabase.rpc("registrar_venda_completa", { p_chave: d.chave, p_pagamentos: pagamentos, ...comuns });
   const { data: id, error } = r;
+  if (funcaoAusente(error)) return { ok: false, erro: "O banco precisa da atualização (migrations 0010 e 0011). Veja o README." };
   if (error || !id) return { ok: false, erro: traduzirErroBanco(error) };
   const { data: pedido } = await sessao.supabase.from("pedidos").select("numero").eq("id", id).maybeSingle();
   revalidar();
   const numero = pedido ? Number(pedido.numero) : null;
   return { ok: true, mensagem: numero ? `Venda nº ${numero} registrada.` : "Venda registrada.", dados: { id, numero } };
+}
+
+function totalVenda(d: { itens: { quantidade: number; preco_unitario_centavos: number; desconto_centavos: number }[]; desconto_pedido_centavos: number }) {
+  return d.itens.reduce((t, i) => t + i.quantidade * i.preco_unitario_centavos - i.desconto_centavos, 0) - d.desconto_pedido_centavos;
+}
+
+/**
+ * Consulta se a venda desta chave já foi gravada. Usada quando a resposta se perdeu (internet caiu,
+ * página recarregou): antes de deixar tentar de novo, o PDV pergunta ao banco.
+ */
+export async function consultarVenda(chave: string): Promise<ResultadoAcao<{ id: string; numero: number | null } | null>> {
+  if (!/^[0-9a-f-]{36}$/i.test(chave)) return { ok: false, erro: "Chave inválida." };
+  const sessao = await sessaoDaAcao();
+  if (!sessao) return ERRO_SESSAO;
+  const { data, error } = await sessao.supabase.from("pedidos").select("id, numero").eq("chave_idempotencia", chave).maybeSingle();
+  if (error) return { ok: false, erro: traduzirErroBanco(error) };
+  return { ok: true, dados: data ? { id: data.id, numero: data.numero === null ? null : Number(data.numero) } : null };
 }
 
 export async function cancelarPedido(id: string, motivo: string): Promise<ResultadoAcao> {

@@ -376,6 +376,7 @@ export type Database = {
           motivo: string | null
           chave_idempotencia: string | null
           criado_em: string
+          hash_requisicao: string | null
         }
         Insert: {
           id?: string
@@ -390,6 +391,7 @@ export type Database = {
           motivo?: string | null
           chave_idempotencia?: string | null
           criado_em?: string
+          hash_requisicao?: string | null
         }
         Update: {
           id?: string
@@ -404,6 +406,7 @@ export type Database = {
           motivo?: string | null
           chave_idempotencia?: string | null
           criado_em?: string
+          hash_requisicao?: string | null
         }
         Relationships: [
           {
@@ -749,6 +752,7 @@ export type Database = {
           desconto_centavos: number
           custo_unitario_snapshot_centavos: number
           fixo_por_peca_snapshot_centavos: number
+          preco_tabela_snapshot_centavos: number | null
         }
         Insert: {
           id?: string
@@ -761,6 +765,7 @@ export type Database = {
           desconto_centavos?: number
           custo_unitario_snapshot_centavos: number
           fixo_por_peca_snapshot_centavos?: number
+          preco_tabela_snapshot_centavos?: number | null
         }
         Update: {
           id?: string
@@ -773,6 +778,7 @@ export type Database = {
           desconto_centavos?: number
           custo_unitario_snapshot_centavos?: number
           fixo_por_peca_snapshot_centavos?: number
+          preco_tabela_snapshot_centavos?: number | null
         }
         Relationships: [
           {
@@ -872,6 +878,7 @@ export type Database = {
           observacoes: string | null
           criado_em: string
           chave_idempotencia: string | null
+          hash_requisicao: string | null
         }
         Insert: {
           id?: string
@@ -892,6 +899,7 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           chave_idempotencia?: string | null
+          hash_requisicao?: string | null
         }
         Update: {
           id?: string
@@ -912,6 +920,7 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           chave_idempotencia?: string | null
+          hash_requisicao?: string | null
         }
         Relationships: [
           {
@@ -1159,6 +1168,10 @@ export type Database = {
           p_pedido_id: string
           p_motivo?: string
         }
+        Returns: string
+      }
+      conferir_integridade: {
+        Args: Record<PropertyKey, never>
         Returns: string
       }
       despesas_fixas_mensais_centavos: {

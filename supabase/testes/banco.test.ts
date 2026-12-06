@@ -66,7 +66,7 @@ describe("salvar_produto", () => {
       ]);
       const vars = await q<{ id: string; sku: string }>("select id, sku from produto_variantes where produto_id = $1 order by sku", [id]);
       const porSku = Object.fromEntries(vars.map((v) => [v.sku, v.id]));
-      await q("insert into movimentacoes_estoque (variante_id, tipo, quantidade) values ($1, 'entrada', 3)", [porSku["VES-01-M"]]);
+      await q("select public.registrar_entrada($1)", [JSON.stringify([{ variante_id: porSku["VES-01-M"], quantidade: 3 }])]);
 
       // mantém só a P
       await q("select public.salvar_produto($1, $2)", [
@@ -203,11 +203,11 @@ describe("registrar_venda com valor por peça", () => {
       await q("insert into despesas (descricao, valor_centavos, periodicidade) values ('Aluguel', 300000, 'mensal')");
       const [fp] = await q<{ id: string }>("insert into formas_pagamento (nome, taxa_percentual, taxa_fixa_centavos) values ('Crédito', 0.035, 40) returning id");
       const [v] = await q<{ id: string }>("select id from produto_variantes where sku = 'CAM-01-P'");
-      await q("insert into movimentacoes_estoque (variante_id, tipo, quantidade) values ($1, 'entrada', 5)", [v!.id]);
+      await q("select public.registrar_entrada($1)", [JSON.stringify([{ variante_id: v!.id, quantidade: 5 }])]);
 
-      const [ped] = await q<{ id: string }>("select public.registrar_venda($1, $2) as id", [
+      const [ped] = await q<{ id: string }>("select public.registrar_venda_completa(gen_random_uuid(), $1, $2) as id", [
         JSON.stringify([{ variante_id: v!.id, quantidade: 1, preco_unitario_centavos: 5590 }]),
-        fp!.id,
+        JSON.stringify([{ forma_pagamento_id: fp!.id, valor_centavos: 5590 }]),
       ]);
       const [item] = await q("select fixo_por_peca_snapshot_centavos::int as fixo, custo_unitario_snapshot_centavos::int as custo from pedido_itens where pedido_id = $1", [ped!.id]);
       expect(item).toEqual({ fixo: 1200, custo: 2850 }); // o fixo fica fora do CMV
@@ -221,9 +221,9 @@ describe("registrar_venda com valor por peça", () => {
       await q("update configuracoes set valor_fixo_por_peca_centavos = null");
       const [fp] = await q<{ id: string }>("select id from formas_pagamento limit 1");
       const [v] = await q<{ id: string }>("select id from produto_variantes where sku = 'CAM-01-P'");
-      const [ped] = await q<{ id: string }>("select public.registrar_venda($1, $2) as id", [
+      const [ped] = await q<{ id: string }>("select public.registrar_venda_completa(gen_random_uuid(), $1, $2) as id", [
         JSON.stringify([{ variante_id: v!.id, quantidade: 1, preco_unitario_centavos: 5590 }]),
-        fp!.id,
+        JSON.stringify([{ forma_pagamento_id: fp!.id, valor_centavos: 5590 }]),
       ]);
       const [item] = await q("select fixo_por_peca_snapshot_centavos::int as fixo from pedido_itens where pedido_id = $1", [ped!.id]);
       expect(item).toEqual({ fixo: 1500 });

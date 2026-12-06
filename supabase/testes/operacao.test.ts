@@ -30,7 +30,15 @@ beforeAll(async () => {
 }, 60000);
 afterAll(async () => db.close());
 
-const venda = (itens: unknown[], extra = "") => q<{ id: string }>(`select public.registrar_venda($1, $2${extra}) as id`, [JSON.stringify(itens), forma]);
+type ItemTeste = { variante_id: string; quantidade: number; preco_unitario_centavos: number; desconto_centavos?: number };
+/** Venda pela função do app (idempotente), pagando tudo na forma de teste. */
+const venda = (itens: ItemTeste[], o: { desconto?: number; negativo?: boolean } = {}) => {
+  const total = itens.reduce((t, i) => t + i.quantidade * i.preco_unitario_centavos - (i.desconto_centavos ?? 0), 0) - (o.desconto ?? 0);
+  const pagamentos = total > 0 ? [{ forma_pagamento_id: forma, valor_centavos: total }] : [{ forma_pagamento_id: forma, valor_centavos: 1 }];
+  return q<{ id: string }>("select public.registrar_venda_completa(gen_random_uuid(), $1, $2, null, null, $3, $4) as id", [
+    JSON.stringify(itens), JSON.stringify(pagamentos), o.desconto ?? 0, o.negativo ?? false,
+  ]);
+};
 
 describe("registrar_entrada", () => {
   it("lança várias peças de uma vez", async () => {
@@ -91,7 +99,7 @@ describe("registrar_venda (Fase 3)", () => {
   it("recusa desconto maior que o item ou que o pedido", async () => {
     await como(async () => {
       await expect(venda([{ variante_id: vP, quantidade: 1, preco_unitario_centavos: 1000, desconto_centavos: 1001 }])).rejects.toThrow(/desconto do item/);
-      await expect(venda([{ variante_id: vP, quantidade: 1, preco_unitario_centavos: 1000 }], ", null, null, 1500")).rejects.toThrow(/desconto do pedido maior/);
+      await expect(venda([{ variante_id: vP, quantidade: 1, preco_unitario_centavos: 1000 }], { desconto: 1500 })).rejects.toThrow(/desconto do pedido maior/);
     });
   });
 
@@ -108,7 +116,7 @@ describe("registrar_venda (Fase 3)", () => {
 
   it("permite estoque negativo só quando pedido", async () => {
     await como(async () => {
-      const [ped] = await venda([{ variante_id: vM, quantidade: 5, preco_unitario_centavos: 1000 }], ", null, null, 0, true");
+      const [ped] = await venda([{ variante_id: vM, quantidade: 5, preco_unitario_centavos: 1000 }], { negativo: true });
       expect(ped!.id).toBeTruthy();
       expect(await saldo(vM)).toBe(-2);
     });
@@ -152,10 +160,11 @@ describe("P0: venda idempotente e cadastro com estoque", () => {
       await q("select public.ajustar_estoque($1, 5)", [vM]);
       const antes = await saldo(vM);
       const chave = "aaaaaaaa-0000-4000-8000-000000000001";
-      const sql = "select public.registrar_venda_unica($1, $2, $3) as id";
+      const sql = "select public.registrar_venda_completa($1, $2, $3) as id";
       const itens = JSON.stringify([{ variante_id: vM, quantidade: 1, preco_unitario_centavos: 29900 }]);
-      const [a] = await q<{ id: string }>(sql, [chave, itens, forma]);
-      const [b] = await q<{ id: string }>(sql, [chave, itens, forma]);
+      const pags = JSON.stringify([{ forma_pagamento_id: forma, valor_centavos: 29900 }]);
+      const [a] = await q<{ id: string }>(sql, [chave, itens, pags]);
+      const [b] = await q<{ id: string }>(sql, [chave, itens, pags]);
       expect(b!.id).toBe(a!.id);
       expect(await saldo(vM)).toBe(antes - 1);
       expect(await q("select 1 from pedidos where chave_idempotencia = $1", [chave])).toHaveLength(1);
@@ -166,7 +175,8 @@ describe("P0: venda idempotente e cadastro com estoque", () => {
     await como(async () => {
       const chave = "aaaaaaaa-0000-4000-8000-000000000002";
       const itens = JSON.stringify([{ variante_id: vM, quantidade: 999, preco_unitario_centavos: 29900 }]);
-      await expect(q("select public.registrar_venda_unica($1, $2, $3)", [chave, itens, forma])).rejects.toThrow(/estoque insuficiente/);
+      const pags = JSON.stringify([{ forma_pagamento_id: forma, valor_centavos: 999 * 29900 }]);
+      await expect(q("select public.registrar_venda_completa($1, $2, $3)", [chave, itens, pags])).rejects.toThrow(/estoque insuficiente/);
       expect(await q("select 1 from pedidos where chave_idempotencia = $1", [chave])).toHaveLength(0);
     });
   });

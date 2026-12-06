@@ -19,7 +19,7 @@ import { descontoPercentual, resumirCarrinho, type ItemCarrinho } from "@/lib/pd
 import { aceitaParcelas, planejarPagamento } from "@/lib/pdv/pagamentos";
 import { combinaBusca, normalizarBusca } from "@/lib/texto";
 import { linkWhatsApp, linkWhatsAppSemNumero } from "@/lib/whatsapp";
-import { confirmarVenda } from "./acoes";
+import { confirmarVenda, consultarVenda } from "./acoes";
 
 export interface DadosPdv {
   entradas: ContextoLojaEntrada;
@@ -421,9 +421,23 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
     queueMicrotask(() => {
       setEspera(esperaSalva);
       setRecentes(recentesSalvos);
-      if (r && r.itens?.length && agora() - r.salvoEm < VALIDADE_RASCUNHO_MS && aplicarRascunho(r) > 0) setRecuperada(true);
+      if (r && r.itens?.length && agora() - r.salvoEm < VALIDADE_RASCUNHO_MS && aplicarRascunho(r) > 0) {
+        setRecuperada(true);
+        // A página pode ter recarregado depois de a venda ser gravada (resposta perdida): confere no banco.
+        if (r.chave)
+          consultarVenda(r.chave)
+            .then((c) => {
+              if (!c.ok || !c.dados) return;
+              gravarJson(CHAVE_RASCUNHO, null);
+              setItens([]);
+              setRecuperada(false);
+              setChave(crypto.randomUUID());
+              notificar({ tipo: "sucesso", texto: `Essa venda já estava registrada${c.dados.numero ? ` (nº ${c.dados.numero})` : ""}. O carrinho foi limpo.` });
+            })
+            .catch(() => {});
+      }
     });
-  }, [aplicarRascunho]);
+  }, [aplicarRascunho, notificar]);
 
   // Guarda a venda em andamento a cada mudança
   useEffect(() => {
@@ -601,7 +615,7 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
       return setErro("Há peças sem estoque suficiente no sistema. Confira ou marque “vender mesmo assim”.");
     }
     iniciar(async () => {
-      const r = await confirmarVenda({
+      const dadosVenda = {
         chave,
         forma_pagamento_id: formaId || null,
         pagamentos: plano.pagamentos,
@@ -611,7 +625,24 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
         permitir_estoque_negativo: permitirNegativo,
         observacoes,
         itens: itens.map((i) => ({ variante_id: i.variante_id, quantidade: i.quantidade, preco_unitario_centavos: i.preco_unitario_centavos, desconto_centavos: i.desconto_centavos })),
-      });
+      };
+      let r: Awaited<ReturnType<typeof confirmarVenda>>;
+      try {
+        r = await confirmarVenda(dadosVenda);
+      } catch {
+        // A resposta se perdeu (internet caiu, servidor reiniciou). Antes de deixar tentar de novo,
+        // pergunta ao banco se a venda desta chave já foi gravada.
+        const c = await consultarVenda(chave).catch(() => null);
+        if (c?.ok && c.dados) r = { ok: true, dados: c.dados };
+        else {
+          const texto = c?.ok
+            ? "A conexão caiu e a venda não foi gravada. Pode tentar de novo."
+            : "Sem conexão. Não deu para saber se a venda foi gravada: tente de novo quando a internet voltar (o sistema não duplica).";
+          setErro(texto);
+          notificar({ tipo: "erro", texto });
+          return;
+        }
+      }
       if (!r.ok) {
         setErro(r.erro);
         notificar({ tipo: "erro", texto: r.erro });

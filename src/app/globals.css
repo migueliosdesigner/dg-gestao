@@ -10,6 +10,14 @@
   --marrom: #3e2016;
   --creme: #f3e8dc;
   --papel: #fcfaf6;
+  /* Séries dos gráficos (categórica, ordem fixa; validada para daltonismo com legenda/valores visíveis) */
+  --serie-1: #9a5a2c;
+  --serie-2: #00829e;
+  --serie-3: #d08e1a;
+  --serie-4: #6d4fb0;
+  --serie-5: #4c8a2f;
+  --serie-6: #c2456e;
+  --serie-outros: #a3948a;
   --caramelo: #c9a27e;
   --texto: #3e2016;
   --texto-suave: #6e584c;
@@ -48,6 +56,13 @@
   --marrom: #f3e8dc;
   --creme: #1e1410;
   --papel: #2a1d17;
+  --serie-1: #c57f4a;
+  --serie-2: #2a9fb8;
+  --serie-3: #c29028;
+  --serie-4: #9479d8;
+  --serie-5: #6fa955;
+  --serie-6: #d96a8c;
+  --serie-outros: #8a7b72;
   --caramelo: #c9a27e;
   --texto: #f3e8dc;
   --texto-suave: #c7b6aa;

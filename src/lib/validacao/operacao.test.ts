@@ -25,7 +25,7 @@ describe("cliente", () => {
 
 describe("venda", () => {
   const id = "11111111-1111-4111-8111-111111111111";
-  const base = { forma_pagamento_id: id, itens: [{ variante_id: id, quantidade: 2, preco_unitario_centavos: 10000, desconto_centavos: 1000 }] };
+  const base = { chave: id, forma_pagamento_id: id, itens: [{ variante_id: id, quantidade: 2, preco_unitario_centavos: 10000, desconto_centavos: 1000 }] };
   it("aceita e preenche padrões", () => {
     expect(esquemaVenda.parse(base)).toMatchObject({ canal_id: null, cliente_id: null, desconto_pedido_centavos: 0, permitir_estoque_negativo: false });
   });

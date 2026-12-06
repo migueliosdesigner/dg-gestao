@@ -2,6 +2,22 @@
 
 Registre aqui só o que está **pronto e testado**. Formato: data · fase · o que foi entregue · como foi verificado · pendências.
 
+## 2026-12-06 · Auditoria de segurança, integridade e gráficos do Início
+**Entregue**
+- Migration `20261206000011_seguranca_historico.sql`: gatilho `proteger_historico` em pedidos, itens, pagamentos, devoluções e movimentos de estoque (só as funções do sistema gravam; API direta não apaga nem altera venda antiga); `hash_requisicao` em pedidos e devoluções (mesma chave com dados diferentes é recusada); `preco_tabela_snapshot_centavos` nos itens; funções antigas de venda sem chave e funções de gatilho sem permissão de execução; auditoria de configurações, metas, variantes e pagamentos; índices novos; `conferir_integridade()`.
+- PDV: toda venda passa por `registrar_venda_completa` (sem fallback não idempotente); se a resposta se perde ou a página recarrega, o PDV consulta a venda pela chave antes de permitir nova tentativa. Venda de valor zero (brinde) aceita sem pagamento.
+- Cabeçalhos de segurança (`next.config.ts`), funções da Vercel em São Paulo (`vercel.json`, gru1), erro da planilha sem detalhe técnico.
+- Início: seção "Análises" com 12 gráficos (resultado mês a mês, categoria, formas de pagamento reais, tamanho, dia da semana, despesas, clientes novas × recorrentes, ticket médio, meta × realizado, mais vendidas, mais lucrativas, contas a pagar × a receber estimado). Dados em `src/lib/relatorios/graficos.ts` (puro, testado) e `src/lib/dados/graficos.ts`. Alertas de conferência no cartão Alertas.
+- Backup diário cifrado pelo GitHub Actions (`.github/workflows/backup.yml`, `scripts/backup-fotos.mjs`, `docs/BACKUP.md`).
+
+**Como foi verificado**
+- Produção (somente leitura, chave publicável, sem login): todas as tabelas, a view e as funções respondem "permission denied"; cadastro público e login anônimo desligados; nenhum segredo nos scripts do site; rotas protegidas redirecionam.
+- `npm test`: 379 testes (novos: `supabase/testes/seguranca.test.ts`, `src/lib/relatorios/graficos.test.ts`). `supabase/testes/concorrencia.sh` num Postgres 16 real: 6 vendas simultâneas da última unidade (1 aprovada, 5 recusadas, saldo 0), 8 reenvios simultâneos da mesma chave (1 pedido, baixa única), cancelar × devolver ao mesmo tempo (estoque volta uma vez), pagamento errado não grava nada. Migration 0011 aplicada duas vezes seguidas sem erro. Dump e restauração completos testados em banco novo.
+- Lint, typecheck e build sem erros. Gráficos conferidos com dados fictícios em 1280px e 390px, claro e escuro (página temporária, removida).
+
+**Pendente**
+- Aplicar a 0011 no Supabase; configurar os segredos do backup; conferir os gráficos com os dados reais.
+
 ## 2026-12-05 · Planejamento
 - Estrutura do repositório, CLAUDE.md, documentação (arquitetura, fórmulas, modelo de dados, design, planilha, roadmap).
 - Migration inicial do Supabase escrita e **validada localmente em PGlite (Postgres embarcado)**: criação das tabelas, venda atômica com baixa de estoque e snapshot, recusa de estoque insuficiente, auditoria por trigger, isolamento por RLS (outro usuário não vê nem altera; anônimo sem permissão).

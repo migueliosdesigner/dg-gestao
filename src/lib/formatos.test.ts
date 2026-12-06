@@ -49,7 +49,7 @@ describe("datas pt-BR", () => {
     expect(formatarData("2026-12-05T02:30:00Z")).toBe("04/12/2026");
     expect(formatarDataHora("2026-12-05T02:30:00Z")).toBe("04/12/2026 23:30");
   });
-  it("Date", () => expect(formatarData(new Date(2026, 0, 9))).toBe("09/01/2026"));
+  it("Date", () => expect(formatarData(new Date("2026-01-09T12:00:00-03:00"))).toBe("09/01/2026"));
   it("inválida ou ausente vira —", () => {
     expect(formatarData("não é data")).toBe(VAZIO);
     expect(formatarData(null)).toBe(VAZIO);

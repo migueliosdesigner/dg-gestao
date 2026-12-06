@@ -5,6 +5,8 @@ import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { carregarAnalise, carregarExtrasPainel, carregarInicio, type MetaMes } from "@/lib/dados/analise";
 import { formatarMoeda } from "@/lib/formatos";
 import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
+import { carregarExtrasGraficos } from "@/lib/dados/graficos";
+import { montarGraficos } from "@/lib/relatorios/graficos";
 import { inicioDosDadosDoPainel, montarPainel } from "@/lib/relatorios/painel";
 import { obterSessao } from "@/lib/supabase/sessao";
 import { agendaProxima, type ItemAgenda } from "@/lib/tarefas/automaticos";
@@ -32,6 +34,8 @@ export default async function PaginaDashboard({ searchParams }: { searchParams: 
   const { supabase } = await obterSessao();
   let props: {
     painel: ReturnType<typeof montarPainel>;
+    graficos: ReturnType<typeof montarGraficos>;
+    conferencia: Record<string, { quantidade: number; centavos: number }>;
     hoje: string;
     meta: MetaMes | null;
     agenda: ItemAgenda[];
@@ -46,12 +50,30 @@ export default async function PaginaDashboard({ searchParams }: { searchParams: 
       carregarInicio(supabase, somarDias(hoje, DIAS_AGENDA - 1)),
     ]);
     const painel = montarPainel({ ...dados, ...extras, hoje: dados.hoje, mes });
+    const [extrasGraficos, conf] = await Promise.all([
+      carregarExtrasGraficos(supabase, mes, dados.pedidos),
+      // Conferência automática (migration 0011). Sem a migration, o painel segue sem esses alertas.
+      supabase.rpc("conferir_integridade"),
+    ]);
+    const conferencia = Object.fromEntries((conf.error ? [] : ((conf.data ?? []) as unknown as { codigo: string; quantidade: number; valor_centavos: number }[])).map((r) => [r.codigo, { quantidade: Number(r.quantidade), centavos: Number(r.valor_centavos) }]));
+    const graficos = montarGraficos({
+      mes,
+      hoje: dados.hoje,
+      pedidos: dados.pedidos,
+      despesas: dados.despesas,
+      metas: dados.metas,
+      categoriaDoProduto: new Map(dados.produtos.map((x) => [x.id, x.categoria])),
+      tamanhoDaVariante: new Map(dados.variantes.map((v) => [v.id, v.tamanho])),
+      ...extrasGraficos,
+    });
     const meta = dados.metas.find((m) => m.mes === mes) ?? null;
     const agenda = agendaProxima({ hoje: dados.hoje, dias: DIAS_AGENDA, tarefas: extras.tarefas, contas: inicio.contas, clientes: extras.clientes, metas: dados.metas, moeda: formatarMoeda });
     const em3 = somarDias(dados.hoje, 3);
     const soma = (l: { valor_centavos: number }[]) => ({ quantidade: l.length, centavos: l.reduce((t, c) => t + c.valor_centavos, 0) });
     props = {
       painel,
+      graficos,
+      conferencia,
       hoje: dados.hoje,
       meta,
       agenda,
