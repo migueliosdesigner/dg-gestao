@@ -8,10 +8,15 @@ export function limparValorEnv(v: string | undefined): string {
   return (v ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
 }
 
+/** Chave pública: aceita o nome antigo (ANON_KEY) e o novo do Supabase (PUBLISHABLE_KEY). */
+function lerChave(): string {
+  return limparValorEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) || limparValorEnv(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+}
+
 export function lerEnvSupabase(): { url: string; chaveAnon: string } | null {
   // Acesso direto (sem desestruturar) para o Next embutir as variáveis NEXT_PUBLIC_ no build.
   const url = limparValorEnv(process.env.NEXT_PUBLIC_SUPABASE_URL).replace(/\/+$/, "");
-  const chaveAnon = limparValorEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  const chaveAnon = lerChave();
   if (!url || !chaveAnon || url.includes("SEU-PROJETO")) return null;
   try {
     if (!new URL(url).protocol.startsWith("http")) return null;
@@ -25,11 +30,11 @@ export function lerEnvSupabase(): { url: string; chaveAnon: string } | null {
 export function diagnosticoEnvSupabase(): string[] {
   const problemas: string[] = [];
   const url = limparValorEnv(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const chave = limparValorEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  const chave = lerChave();
   if (!url) problemas.push("NEXT_PUBLIC_SUPABASE_URL não foi encontrada.");
   else if (url.includes("SEU-PROJETO")) problemas.push("NEXT_PUBLIC_SUPABASE_URL ainda está com o valor de exemplo.");
   else if (!/^https?:\/\/[^\s/]+/.test(url)) problemas.push(`NEXT_PUBLIC_SUPABASE_URL não é um endereço válido: deve começar com https:// (começa com "${url.slice(0, 8)}…").`);
-  if (!chave) problemas.push("NEXT_PUBLIC_SUPABASE_ANON_KEY não foi encontrada.");
+  if (!chave) problemas.push("NEXT_PUBLIC_SUPABASE_ANON_KEY (ou NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) não foi encontrada.");
   if (problemas.length === 0 && !lerEnvSupabase()) problemas.push("NEXT_PUBLIC_SUPABASE_URL existe, mas não é um endereço válido (confira se não há caracteres a mais).");
   return problemas;
 }

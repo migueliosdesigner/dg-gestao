@@ -22,11 +22,15 @@ describe("diagnóstico das variáveis", () => {
     const { diagnosticoEnvSupabase } = await import("./env");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
-    expect(diagnosticoEnvSupabase()).toEqual(["NEXT_PUBLIC_SUPABASE_URL não foi encontrada.", "NEXT_PUBLIC_SUPABASE_ANON_KEY não foi encontrada."]);
+    expect(diagnosticoEnvSupabase()).toEqual(["NEXT_PUBLIC_SUPABASE_URL não foi encontrada.", "NEXT_PUBLIC_SUPABASE_ANON_KEY (ou NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) não foi encontrada."]);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "abc.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "sb_publishable_x");
     expect(diagnosticoEnvSupabase()[0]).toContain('começa com "abc.supa…"');
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
     expect(diagnosticoEnvSupabase()).toEqual([]);
+    // Nome novo do Supabase também vale.
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_y");
+    expect(lerEnvSupabase()).toEqual({ url: "https://abc.supabase.co", chaveAnon: "sb_publishable_y" });
   });
 });
