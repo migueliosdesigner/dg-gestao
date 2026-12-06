@@ -15,7 +15,6 @@ export const metadata: Metadata = {
   title: { default: "DG Gestão", template: "%s · DG Gestão" },
   description: "Sistema privado de gestão da Dany Gontijo Concept.",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "DG Concept", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };
 

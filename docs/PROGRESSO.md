@@ -110,7 +110,7 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 ## 2026-12-06 · P1: celular primeiro, navegação, nova venda e cadastro rápido
 **Entregue**
 - Navegação: no celular, barra inferior com Início, Estoque, **Vender** (botão central em destaque), Clientes e Mais (folha com os demais módulos, Ajuda, tema e Sair). No computador, menu lateral agrupado em Dia a dia, Gestão e Configurações, com botão "Nova venda" e opção de recolher (só ícones), lembrada no aparelho. Nomes do dia a dia: Início, Vendas, Agenda, Peças e preços, Preferências.
-- PWA: `manifest.webmanifest` com nome "DG Concept" e ícones DG (192 e 512), tela cheia, áreas seguras (notch e barra do iPhone), sem zoom ao tocar em campos no iOS.
+- Áreas seguras (notch e barra do iPhone), sem zoom ao tocar em campos no iOS.
 - Tema: contraste maior no escuro, status com cores próprias no escuro, animações de 150–250 ms e respeito a "reduzir movimento". Avisos aparecem no topo no celular (não cobrem a barra nem o carrinho).
 - **Nova venda**: grade com fotos ou lista compacta (lembrada no aparelho); busca sem acento por nome, código, categoria, cor e tamanho; código exato + Enter adiciona direto (leitor de código de barras); atalhos das peças vendidas recentemente; toque na peça abre seletor de cor e tamanho com quantidade disponível e tamanhos sem estoque apagados e explicados; peça com uma opção só entra direto. Carrinho lateral no PC e barra fixa "Ver carrinho" no celular. Pagamento em botões grandes, troco para dinheiro, cliente com cadastro rápido, desconto por peça e na venda (R$ ou %), canal, observações e "quanto sobra" num bloco que abre. Venda em andamento é guardada no aparelho e volta se a página recarregar; "Guardar para depois" deixa vendas em espera para retomar. Ao confirmar: tela de sucesso com comprovante não fiscal pronto para o WhatsApp (da cliente, se tiver telefone válido) e "Nova venda".
 - **Cadastro rápido de peça** (`/produtos/novo`): fotos, nome, categoria, custo, preço (com sugerido, mínimo, sobra por peça, status e desconto máximo ao vivo), tamanhos em botões (PP a G3 e U, mais personalizados), cores opcionais, grade de quantidades com "todas com 1/2/3", códigos gerados sozinhos; o resto em "Mais opções". O cadastro completo continua em "Cadastro completo".
@@ -124,7 +124,7 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 
 **Pendente**
 - Aplicar a migration 0009 no Supabase (sem ela, a peça guarda só a foto principal e o sistema avisa).
-- Não testado em iPhone e Android reais (câmera, teclado e instalação na tela de início).
+- Não testado em iPhone e Android reais (câmera, teclado).
 - Pagamento dividido e parcelamento ficam para a P2, com o fechamento de caixa.
 
 ## 2026-12-06 · P2: pagamentos, trocas, contas, caixa e clientes
