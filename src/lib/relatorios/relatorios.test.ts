@@ -336,4 +336,13 @@ describe("devoluções", () => {
     expect(r.taxas).toBe(50);
     expect(agruparVendas([dev], (p) => ({ chave: p.forma_pagamento_id ?? "-", nome: "" }))[0]!.pedidos).toBe(0);
   });
+
+  it("DRE fecha: receita bruta − descontos − devoluções = receita de vendas", () => {
+    // Pedido 1: bruta 23.600, descontos 1.000 (receita 22.600). Devolver 1 blusa (9.416,67) não mexe na bruta nem nos descontos.
+    const dev = pedidoDaDevolucao(original, { data: "2026-12-05T15:00:00Z", itens: [{ pedido_item_id: "iA", quantidade: 1, voltou_estoque: true }] });
+    const r = resumirVendas([original, dev]);
+    expect(r.receitaBruta).toBe(resumirVendas([original]).receitaBruta);
+    expect(r.descontos).toBe(resumirVendas([original]).descontos);
+    expect(r.receitaBruta - r.descontos - r.devolucoes).toBe(r.receita);
+  });
 });

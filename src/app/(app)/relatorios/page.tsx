@@ -4,6 +4,7 @@ import { FalhaCarregamento } from "@/components/comum/falha-carregamento";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { Selo } from "@/components/ui/selo";
 import { carregarAnalise, type DadosAnalise } from "@/lib/dados/analise";
+import { pagoPorMes } from "@/lib/despesas/contas";
 import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
 import { deslocarMes } from "@/lib/relatorios/periodo";
 import { ehPeriodo, intervaloDoPeriodo, PERIODOS_RELATORIO, type PeriodoRelatorio } from "@/lib/relatorios/periodos";
@@ -26,6 +27,8 @@ interface FiltrosRelatorio {
   por: Agrupamento;
   base: "faturamento" | "lucro";
   dias: (typeof DIAS_GIRO)[number];
+  /** DRE: mostra as despesas por categoria. */
+  detalhe: boolean;
 }
 
 /** Monta o link mantendo os outros filtros. */
@@ -36,6 +39,7 @@ function linkRelatorio(f: FiltrosRelatorio, mudar: Partial<FiltrosRelatorio>) {
   if (n.aba === "vendas") p.set("por", n.por);
   if (n.aba === "abc") p.set("base", n.base);
   if (n.aba === "giro") p.set("dias", String(n.dias));
+  if (n.aba === "dre" && n.detalhe) p.set("detalhe", "1");
   return `/relatorios?${p.toString()}`;
 }
 
@@ -47,7 +51,7 @@ function Chip({ href, ativo, children }: { href: string; ativo: boolean; childre
   );
 }
 
-export default async function PaginaRelatorios({ searchParams }: { searchParams: Promise<{ aba?: string; periodo?: string; por?: string; base?: string; dias?: string }> }) {
+export default async function PaginaRelatorios({ searchParams }: { searchParams: Promise<{ aba?: string; periodo?: string; por?: string; base?: string; dias?: string; detalhe?: string }> }) {
   const sp = await searchParams;
   const f: FiltrosRelatorio = {
     aba: ABAS.find((a) => a.id === sp.aba)?.id ?? "vendas",
@@ -55,6 +59,7 @@ export default async function PaginaRelatorios({ searchParams }: { searchParams:
     por: AGRUPAMENTOS.find((a) => a.valor === sp.por)?.valor ?? "dia",
     base: sp.base === "lucro" ? "lucro" : "faturamento",
     dias: DIAS_GIRO.find((d) => String(d) === sp.dias) ?? 90,
+    detalhe: sp.detalhe === "1",
   };
   const hoje = diaEmSaoPaulo(new Date());
   const intervalo = intervaloDoPeriodo(f.periodo, hoje);
@@ -64,8 +69,15 @@ export default async function PaginaRelatorios({ searchParams }: { searchParams:
 
   const { supabase } = await obterSessao();
   let dados: DadosAnalise;
+  let pagoNoMes: Record<string, number> | null = null;
   try {
-    dados = await carregarAnalise(supabase, { desde });
+    const [d, contas] = await Promise.all([
+      carregarAnalise(supabase, { desde }),
+      // Caixa (DRE): contas pagas por mês. Sem a migration 0010, a linha não aparece.
+      f.aba === "dre" ? supabase.from("contas_pagar").select("valor_centavos, pago_em").gte("pago_em", desde) : null,
+    ]);
+    dados = d;
+    if (contas && !contas.error) pagoNoMes = pagoPorMes(contas.data.map((c) => ({ valor_centavos: Number(c.valor_centavos), pago_em: c.pago_em })));
   } catch (e) {
     return (
       <>
@@ -119,7 +131,7 @@ export default async function PaginaRelatorios({ searchParams }: { searchParams:
 
       {f.aba === "vendas" && <AbaVendas dados={dados} de={intervalo.de} ate={intervalo.ate} por={f.por} links={AGRUPAMENTOS.map((a) => ({ ...a, href: linkRelatorio(f, { por: a.valor }), ativo: f.por === a.valor }))} periodo={f.periodo} />}
       {f.aba === "abc" && <AbaABC dados={dados} de={intervalo.de} ate={intervalo.ate} base={f.base} links={{ faturamento: linkRelatorio(f, { base: "faturamento" }), lucro: linkRelatorio(f, { base: "lucro" }) }} periodo={f.periodo} />}
-      {f.aba === "dre" && <AbaDRE dados={dados} hoje={hoje} />}
+      {f.aba === "dre" && <AbaDRE dados={dados} hoje={hoje} pagoNoMes={pagoNoMes} detalhe={f.detalhe} linkDetalhe={linkRelatorio(f, { detalhe: !f.detalhe })} />}
       {f.aba === "giro" && <AbaGiro dados={dados} de={inicioGiro} hoje={hoje} dias={f.dias} />}
     </>
   );

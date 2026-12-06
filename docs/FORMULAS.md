@@ -112,13 +112,14 @@ Por item, gravado no momento da venda: `preco_unitario`, `desconto`, `custo_unit
 
 ## Trocas e devoluções (P2, `src/lib/pdv/devolucoes.ts` e `registrar_devolucao`)
 - Valor devolvido de um item = `(q × preço − desconto do item − D × (q × preço − desconto) ÷ Σ itens) × q devolvida ÷ q vendida`, arredondado ao centavo (meio para cima). Ex.: 3 peças de R$ 100 com R$ 30 de desconto no pedido → cada peça devolvida vale R$ 90.
-- Nos relatórios, a devolução entra como pedido ao contrário **no dia da devolução**, com os snapshots do pedido original (`pedidoDaDevolucao`): receita, impostos, taxas % e rateio voltam na proporção; o CMV volta só das peças que retornaram ao estoque (peça com defeito continua como custo); a taxa fixa da transação não volta. Não conta como pedido. `devolucoes` nos totais = receita líquida devolvida.
+- Nos relatórios, a devolução entra como pedido ao contrário **no dia da devolução**, com os snapshots do pedido original (`pedidoDaDevolucao`): receita, impostos, taxas % e rateio voltam na proporção; o CMV volta só das peças que retornaram ao estoque (peça com defeito continua como custo); a taxa fixa da transação não volta. Não conta como pedido. `devolucoes` nos totais = receita líquida devolvida. Receita bruta e descontos da venda original não mudam: na DRE, **receita de vendas = receita bruta − descontos − devoluções**.
 - Pedido com devolução não pode ser cancelado (o estoque voltaria duas vezes).
 
 ## Contas a pagar (P2, `gerar_contas_do_mes` e `src/lib/despesas/contas.ts`)
 - Cada despesa ativa gera no máximo uma conta por mês (`unique(despesa_id, competencia)`), a partir do mês de início: mensal todo mês; trimestral a cada 3 meses; anual no mês de início; semanal `valor × 52 ÷ 12`; única só no mês da data.
 - Vencimento = dia de vencimento da despesa (ou o dia da data de início), limitado ao último dia do mês.
 - Situação: paga (tem data de pagamento), atrasada (venceu antes de hoje), vence hoje, vence em breve (até 3 dias), a pagar.
+- **Competência × caixa** (P3): a DRE soma despesas pelo mês a que pertencem (competência). A linha informativa "Contas pagas no mês" soma `contas_pagar.valor` pelo mês de `pago_em` (caixa) e não entra no resultado. Vendas no cartão contam no dia da venda; o sistema não acompanha o repasse da maquininha.
 
 ## Fechamento de caixa (P2, `src/lib/caixa/resumo.ts`)
 - Por forma: entrou (pagamentos das vendas concluídas do dia) − saiu (reembolsos de devoluções do dia) = líquido. Vale-troca aparece separado e não soma no recebido.
@@ -136,13 +137,14 @@ A prévia usa o mesmo `calcularPedido` das vendas gravadas, com as taxas da form
 ## Relatórios e dashboard (Fase 4, `src/lib/relatorios/`)
 Tudo sai das vendas **concluídas** e dos snapshots gravados em cada pedido; cancelados e rascunhos não entram. Dia da venda = dia no fuso de São Paulo.
 - **Item da venda**: o desconto do pedido e a taxa fixa da forma de pagamento são repartidos entre os itens pela receita de cada um (`desconto_i = D × receita_i ÷ Σ receita`), então a soma dos itens é exatamente o pedido. Impostos e taxas % incidem sobre a receita líquida do item; `rateio_i = receita_i × RF + q × valor fixo por peça`. Pedido sem receita (brinde): a taxa fixa vai inteira no primeiro item.
-- **Resumo**: receita = receita bruta − descontos; MC = receita − impostos − taxas − CMV; resultado = MC − rateio gravado; ticket médio = receita ÷ pedidos.
+- **Resumo**: receita = receita bruta − descontos − devoluções; MC = receita − impostos − taxas − CMV; resultado = MC − rateio gravado; ticket médio = receita ÷ pedidos.
 - **DRE do mês**: resultado = MC do mês − despesas do mês. Despesas fixas recorrentes convertidas para mês; "outras" = variáveis recorrentes + despesas únicas com data no mês; inativas fora. O mês atual é parcial.
 - **Curva ABC**: do maior para o menor valor (faturamento ou lucro); acumulado ≤ 80% → A, ≤ 95% → B, resto → C; o primeiro item é sempre A; valores ≤ 0 ficam em C com participação 0.
 - **Giro** (padrão 90 dias): estoque inicial = saldo de hoje − movimentos do período (mínimo 0); médio = (inicial + final) ÷ 2; giro = vendidas ÷ médio; cobertura (dias) = saldo ÷ (vendidas ÷ dias do período). **Parada** = tem estoque e está há 60 dias ou mais sem vender (sem venda nenhuma, conta do primeiro movimento).
 - **Ponto de equilíbrio do mês** = despesas do mês ÷ MC% realizada do mês; sem venda no mês, usa a MC% dos 3 meses anteriores.
 - **Projeção do mês** = receita até hoje ÷ dias passados × dias do mês (mês fechado = receita real). **Ritmo para a meta** = falta ÷ dias que restam contando hoje, arredondado para cima.
 - **Variação** = receita do mês ÷ receita do mês anterior − 1 (sem venda no anterior, não mostra).
+- **Início (P3)**: faturamento e ticket comparam em % com o mês anterior; resultado e número de vendas comparam pela diferença (R$ e quantidade), porque % de um resultado negativo engana. Agenda dos próximos 7 dias = tarefas abertas (com repetições) + contas não pagas (atrasadas no topo) + aniversários + meta do mês no dia 1.
 
 ## Simuladores (Fase 4, `src/lib/simuladores/`)
 Só leitura: usam as fórmulas da precificação com valores trocados e nada grava.

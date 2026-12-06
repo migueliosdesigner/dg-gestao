@@ -80,11 +80,11 @@ export function FormCliente({ cliente, aoTerminar, aoSalvar }: { cliente: LinhaC
   );
 }
 
-export function PainelClientes({ clientes }: { clientes: ClienteDaLista[] }) {
+export function PainelClientes({ clientes, abrirNova = false }: { clientes: ClienteDaLista[]; abrirNova?: boolean }) {
   const router = useRouter();
   const notificar = useNotificar();
   const [pendente, iniciar] = useTransition();
-  const [dialogo, setDialogo] = useState<{ aberto: boolean; item: LinhaCliente | null }>({ aberto: false, item: null });
+  const [dialogo, setDialogo] = useState<{ aberto: boolean; item: LinhaCliente | null }>({ aberto: abrirNova, item: null });
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState("ativos");
   const [ordem, setOrdem] = useState<"nome" | "total" | "recente">("nome");

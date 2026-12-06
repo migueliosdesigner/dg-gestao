@@ -27,7 +27,7 @@ export interface EntradaPainel {
   metas: readonly { mes: string; faturamentoCentavos: number }[];
   nomes: { formas: Readonly<Record<string, string>>; canais: Readonly<Record<string, string>> };
   clientes: readonly { id: string; nome: string; data_nascimento: string | null; ativo: boolean }[];
-  tarefas: readonly { id: string; titulo: string; status: string; inicio: string; fim: string | null }[];
+  tarefas: readonly { id: string; titulo: string; status: string; inicio: string; fim: string | null; recorrencia?: string | null }[];
   reajustesPendentes: number;
 }
 
@@ -158,7 +158,7 @@ export function montarPainel(e: EntradaPainel): Painel {
       prejuizo: produtosAtivos.filter((p) => p.status === "prejuizo").length,
       abaixoMargem: produtosAtivos.filter((p) => p.status === "abaixo_margem").length,
       semPreco: produtosAtivos.filter((p) => p.status === "dados_insuficientes").length,
-      tarefasAtrasadas: tarefasAtrasadas(e.tarefas, e.hoje).sort((a, b) => a.inicio.localeCompare(b.inicio)),
+      tarefasAtrasadas: tarefasAtrasadas(e.tarefas.filter((t) => !t.recorrencia), e.hoje).sort((a, b) => a.inicio.localeCompare(b.inicio)),
       aniversariantes: aniversariantes(e.clientes, e.hoje),
     },
   };

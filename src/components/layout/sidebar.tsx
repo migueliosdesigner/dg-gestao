@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { sair } from "@/app/(auth)/login/acoes";
 import { Logo } from "@/components/marca/logo";
+import { topicoDaTela } from "@/lib/ajuda/conteudo";
 import { AJUDA, BARRA_INFERIOR, GRUPOS, MODULOS, moduloAtivo } from "./modulos";
 import { BotaoTema } from "./tema";
 
@@ -84,12 +85,27 @@ function BotaoSair({ recolhido = false }: { recolhido?: boolean }) {
   );
 }
 
+/** Ajuda contextual: abre a central já no tema da tela atual. */
+function linkAjuda(caminho: string) {
+  const t = topicoDaTela(caminho);
+  return t ? `${AJUDA.href}?t=${t}` : AJUDA.href;
+}
+
+function AjudaCelular() {
+  const caminho = usePathname();
+  return (
+    <Link href={linkAjuda(caminho)} className="flex size-11 items-center justify-center rounded-lg text-sidebar-texto hover:bg-sidebar-linha" aria-label="Ajuda">
+      <AJUDA.icone size={20} aria-hidden />
+    </Link>
+  );
+}
+
 function LinkAjuda({ recolhido = false, aoNavegar }: { recolhido?: boolean; aoNavegar?: () => void }) {
   const caminho = usePathname();
   const ativo = moduloAtivo(caminho, AJUDA.href);
   return (
     <Link
-      href={AJUDA.href}
+      href={linkAjuda(caminho)}
       onClick={aoNavegar}
       title={recolhido ? AJUDA.nome : undefined}
       aria-label={recolhido ? AJUDA.nome : undefined}
@@ -271,9 +287,7 @@ export function Sidebar({ email }: { email: string | null }) {
           <Logo tamanho={32} />
           <span className="font-serif text-lg">DG Concept</span>
         </Link>
-        <Link href={AJUDA.href} className="flex size-11 items-center justify-center rounded-lg text-sidebar-texto hover:bg-sidebar-linha" aria-label="Ajuda">
-          <AJUDA.icone size={20} aria-hidden />
-        </Link>
+        <AjudaCelular />
       </header>
 
       <BarraInferior email={email} />

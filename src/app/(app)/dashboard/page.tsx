@@ -1,34 +1,79 @@
 import type { Metadata } from "next";
+import type { PassoBoasVindas } from "@/components/comum/boas-vindas";
 import { FalhaCarregamento } from "@/components/comum/falha-carregamento";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
-import { carregarAnalise, carregarExtrasPainel, type MetaMes } from "@/lib/dados/analise";
+import { carregarAnalise, carregarExtrasPainel, carregarInicio, type MetaMes } from "@/lib/dados/analise";
+import { formatarMoeda } from "@/lib/formatos";
 import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
 import { inicioDosDadosDoPainel, montarPainel } from "@/lib/relatorios/painel";
 import { obterSessao } from "@/lib/supabase/sessao";
+import { agendaProxima, type ItemAgenda } from "@/lib/tarefas/automaticos";
 import { PainelDashboard } from "./painel";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Início" };
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DIAS_AGENDA = 7;
+
+function saudacao(agora: Date): string {
+  const hora = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(agora));
+  return hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+}
+
+function somarDias(dia: string, n: number) {
+  return new Date(Date.UTC(+dia.slice(0, 4), +dia.slice(5, 7) - 1, +dia.slice(8, 10)) + n * 86400000).toISOString().slice(0, 10);
+}
 
 export default async function PaginaDashboard({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const sp = await searchParams;
-  const hoje = diaEmSaoPaulo(new Date());
+  const agora = new Date();
+  const hoje = diaEmSaoPaulo(agora);
   const mes = sp.mes && MES.test(sp.mes) ? sp.mes : hoje.slice(0, 7);
   const { supabase } = await obterSessao();
-  let props: { painel: ReturnType<typeof montarPainel>; hoje: string; meta: MetaMes | null };
+  let props: {
+    painel: ReturnType<typeof montarPainel>;
+    hoje: string;
+    meta: MetaMes | null;
+    agenda: ItemAgenda[];
+    contasAtrasadas: { quantidade: number; centavos: number };
+    contasVencendo: { quantidade: number; centavos: number };
+    passos: PassoBoasVindas[];
+  };
   try {
-    const [dados, extras] = await Promise.all([carregarAnalise(supabase, { desde: inicioDosDadosDoPainel(mes, hoje) }), carregarExtrasPainel(supabase)]);
+    const [dados, extras, inicio] = await Promise.all([
+      carregarAnalise(supabase, { desde: inicioDosDadosDoPainel(mes, hoje) }),
+      carregarExtrasPainel(supabase),
+      carregarInicio(supabase, somarDias(hoje, DIAS_AGENDA - 1)),
+    ]);
     const painel = montarPainel({ ...dados, ...extras, hoje: dados.hoje, mes });
     const meta = dados.metas.find((m) => m.mes === mes) ?? null;
-    props = { painel, hoje: dados.hoje, meta };
+    const agenda = agendaProxima({ hoje: dados.hoje, dias: DIAS_AGENDA, tarefas: extras.tarefas, contas: inicio.contas, clientes: extras.clientes, metas: dados.metas, moeda: formatarMoeda });
+    const em3 = somarDias(dados.hoje, 3);
+    const soma = (l: { valor_centavos: number }[]) => ({ quantidade: l.length, centavos: l.reduce((t, c) => t + c.valor_centavos, 0) });
+    props = {
+      painel,
+      hoje: dados.hoje,
+      meta,
+      agenda,
+      contasAtrasadas: soma(inicio.contas.filter((c) => c.vencimento < dados.hoje)),
+      contasVencendo: soma(inicio.contas.filter((c) => c.vencimento >= dados.hoje && c.vencimento <= em3)),
+      passos: [
+        { id: "taxas", titulo: "Conferir as taxas da maquininha", href: "/taxas", feito: null },
+        { id: "margem", titulo: "Definir sua margem e o imposto", href: "/configuracoes", feito: null },
+        { id: "peca", titulo: "Cadastrar a primeira peça", href: "/produtos/novo", feito: dados.produtos.length > 0 },
+        { id: "estoque", titulo: "Dar entrada no estoque", href: "/estoque?entrada=1", feito: dados.variantes.some((v) => v.saldo > 0) },
+        { id: "despesas", titulo: "Cadastrar as despesas fixas", href: "/despesas", feito: dados.despesas.length > 0 },
+        { id: "cliente", titulo: "Cadastrar uma cliente", href: "/clientes?nova=1", feito: inicio.totalClientes > 0 },
+        { id: "venda", titulo: "Registrar a primeira venda", href: "/pdv", feito: Object.keys(dados.ultimaVenda).length > 0 || dados.pedidos.length > 0 },
+      ],
+    };
   } catch (e) {
     return (
       <>
-        <CabecalhoPagina titulo="Dashboard" />
+        <CabecalhoPagina titulo="Início" />
         <FalhaCarregamento erro={e} />
       </>
     );
   }
-  return <PainelDashboard {...props} />;
+  return <PainelDashboard {...props} saudacao={saudacao(agora)} />;
 }

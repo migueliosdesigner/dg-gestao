@@ -255,7 +255,7 @@ export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde
 export async function carregarExtrasPainel(supabase: ClienteSupabase) {
   const [clientes, tarefas, reajustesPendentes] = await Promise.all([
     supabase.from("clientes").select("id, nome, data_nascimento, ativo").not("data_nascimento", "is", null).then((r) => exigir(r, "clientes")),
-    supabase.from("tarefas").select("id, titulo, status, inicio, fim").neq("status", "feito").then((r) => exigir(r, "tarefas")),
+    supabase.from("tarefas").select("id, titulo, status, inicio, fim, recorrencia, prioridade").neq("status", "feito").then((r) => exigir(r, "tarefas")),
     supabase
       .from("eventos_recalculo")
       .select("id", { count: "exact", head: true })
@@ -266,4 +266,21 @@ export async function carregarExtrasPainel(supabase: ClienteSupabase) {
       }),
   ]);
   return { clientes, tarefas, reajustesPendentes };
+}
+
+/**
+ * Extras do Início que dependem de migrations novas ou só servem para o guia:
+ * contas a pagar não pagas até `ate` (inclui atrasadas) e quantas clientes existem.
+ * Sem a tabela de contas (migration 0010), `contasDisponivel` vem false e a lista vazia.
+ */
+export async function carregarInicio(supabase: ClienteSupabase, ate: string) {
+  const [contas, clientes] = await Promise.all([
+    supabase.from("contas_pagar").select("id, descricao, valor_centavos, vencimento, pago_em").is("pago_em", null).lte("vencimento", ate).order("vencimento").limit(200),
+    supabase.from("clientes").select("id", { count: "exact", head: true }),
+  ]);
+  return {
+    contasDisponivel: !contas.error,
+    contas: (contas.data ?? []).map((c) => ({ ...c, valor_centavos: Number(c.valor_centavos) })),
+    totalClientes: clientes.count ?? 0,
+  };
 }

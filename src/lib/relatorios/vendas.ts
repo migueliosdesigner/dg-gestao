@@ -15,7 +15,8 @@
  * Devoluções e trocas entram como um "pedido ao contrário" no dia em que aconteceram (pedidoDaDevolucao):
  * as mesmas contas com quantidade negativa e os snapshots do pedido original. Receita, impostos, taxas % e rateio
  * voltam na proporção das peças devolvidas; o CMV volta só das peças que retornaram ao estoque (peça com defeito
- * continua como custo); a taxa fixa da transação não volta.
+ * continua como custo); a taxa fixa da transação não volta. Receita bruta e descontos da venda original
+ * não mudam: o valor devolvido fica numa linha própria (devoluções), e receita = bruta − descontos − devoluções.
  */
 import { Decimal, ZERO, arredondarCentavos, dec } from "@/lib/financeiro/decimal";
 import type { ItemSnapshot, SnapshotPedido } from "@/lib/pdv/pedidos";
@@ -128,7 +129,10 @@ export function analisarItens(p: PedidoAnalise): { item: ItemAnalise; exato: Exa
     const cmv = dec(item.quantidade).mul(item.custo_unitario_snapshot_centavos);
     const mc = receita.minus(impostos).minus(taxas).minus(cmv);
     const rateio = receita.mul(p.rf_snapshot).plus(dec(item.quantidade).mul(item.fixo_por_peca_snapshot_centavos));
-    return { item, exato: { receitaBruta, descontos: dec(item.desconto_centavos).plus(descPedido), receita, impostos, taxas, cmv, mc, rateio, pecas: item.quantidade, devolucoes: p.devolucao ? receita.neg() : ZERO } };
+    // Na devolução, bruta e descontos ficam como na venda original; o que volta aparece só em `devolucoes`,
+    // para a DRE fechar: receita bruta − descontos − devoluções = receita de vendas.
+    if (p.devolucao) return { item, exato: { receitaBruta: ZERO, descontos: ZERO, receita, impostos, taxas, cmv, mc, rateio, pecas: item.quantidade, devolucoes: receita.neg() } };
+    return { item, exato: { receitaBruta, descontos: dec(item.desconto_centavos).plus(descPedido), receita, impostos, taxas, cmv, mc, rateio, pecas: item.quantidade, devolucoes: ZERO } };
   });
 }
 

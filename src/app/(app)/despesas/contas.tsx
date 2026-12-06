@@ -149,6 +149,7 @@ export function ContasDoMes({
   categorias,
   disponivel,
   despesasAtivas,
+  abrirNova = false,
 }: {
   mes: string;
   hoje: string;
@@ -156,6 +157,8 @@ export function ContasDoMes({
   categorias: LinhaCategoria[];
   disponivel: boolean;
   despesasAtivas: number;
+  /** Atalho "Registrar despesa" do Início: já abre a conta avulsa. */
+  abrirNova?: boolean;
 }) {
   const router = useRouter();
   const notificar = useNotificar();
@@ -163,7 +166,7 @@ export function ContasDoMes({
   const [dialogo, setDialogo] = useState<{
     aberto: boolean;
     conta: ContaDaLista | null;
-  }>({ aberto: false, conta: null });
+  }>({ aberto: abrirNova && disponivel, conta: null });
   const r = resumirContas(contas, hoje);
   const lista = ordenarContas(contas, hoje);
 

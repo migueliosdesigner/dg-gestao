@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Cartao, CabecalhoCartao, CartaoKpi } from "@/components/ui/cartao";
 import { Explicacao } from "@/components/ui/explicacao";
@@ -164,8 +165,14 @@ export function AbaABC({ dados, de, ate, base, links, periodo }: { dados: DadosA
 interface LinhaDRE {
   chave: string;
   rotulo: string;
+  /** Explicação curta embaixo do rótulo, em linguagem simples. */
+  ajuda?: string;
   estimado?: boolean;
   destaque?: boolean;
+  /** 1 = subitem (categoria de despesa), com recuo. */
+  nivel?: 1;
+  /** Linha informativa (regime de caixa): fica separada e não entra nas contas da DRE. */
+  info?: boolean;
   valor: (d: DRE) => number | null;
   tipo: "moeda" | "pct" | "numero";
   /** Percentual do total: calculado a partir de outras linhas do total. */
@@ -175,40 +182,140 @@ interface LinhaDRE {
 /** Linhas de dedução aparecem negativas (sem "−R$ 0,00" quando é zero). */
 const neg = (v: number) => (v === 0 ? 0 : -v);
 
-const LINHAS_DRE: LinhaDRE[] = [
-  { chave: "pedidos", rotulo: "Pedidos", tipo: "numero", valor: (d) => d.vendas.pedidos },
-  { chave: "bruta", rotulo: "Receita bruta (preço de tabela)", tipo: "moeda", valor: (d) => d.vendas.receitaBruta },
-  { chave: "desc", rotulo: "(−) Descontos", tipo: "moeda", valor: (d) => neg(d.vendas.descontos) },
-  { chave: "receita", rotulo: "= Receita de vendas", tipo: "moeda", destaque: true, valor: (d) => d.vendas.receita },
-  { chave: "imp", rotulo: "(−) Impostos", tipo: "moeda", valor: (d) => neg(d.vendas.impostos) },
-  { chave: "tax", rotulo: "(−) Taxas (pagamento, canal, comissão)", tipo: "moeda", valor: (d) => neg(d.vendas.taxas) },
-  { chave: "cmv", rotulo: "(−) Custo das peças vendidas", tipo: "moeda", valor: (d) => neg(d.vendas.cmv) },
-  { chave: "mc", rotulo: "= Margem de contribuição", tipo: "moeda", destaque: true, valor: (d) => d.vendas.margemContribuicao },
-  { chave: "mcp", rotulo: "Margem de contribuição %", tipo: "pct", valor: (d) => d.vendas.mcPercentual, totalPct: (t) => (t.receita > 0 ? t.mc / t.receita : null) },
-  { chave: "fix", rotulo: "(−) Despesas fixas", estimado: true, tipo: "moeda", valor: (d) => neg(d.despesas.fixas) },
-  { chave: "out", rotulo: "(−) Outras despesas do mês", estimado: true, tipo: "moeda", valor: (d) => neg(d.despesas.outras) },
-  { chave: "res", rotulo: "= Resultado do mês", estimado: true, tipo: "moeda", destaque: true, valor: (d) => d.resultado },
-  { chave: "resp", rotulo: "Resultado %", estimado: true, tipo: "pct", valor: (d) => d.resultadoPercentual, totalPct: (t) => (t.receita > 0 ? t.resultado / t.receita : null) },
-];
+function linhasDRE(categorias: string[], detalhe: boolean, pagoNoMes: Record<string, number> | null): LinhaDRE[] {
+  return [
+    { chave: "pedidos", rotulo: "Vendas", tipo: "numero", valor: (d) => d.vendas.pedidos },
+    { chave: "bruta", rotulo: "Receita bruta", ajuda: "preço de etiqueta × peças", tipo: "moeda", valor: (d) => d.vendas.receitaBruta },
+    { chave: "desc", rotulo: "(−) Descontos", tipo: "moeda", valor: (d) => neg(d.vendas.descontos) },
+    { chave: "dev", rotulo: "(−) Devoluções e trocas", tipo: "moeda", valor: (d) => neg(d.vendas.devolucoes) },
+    { chave: "receita", rotulo: "= Quanto entrou", ajuda: "receita de vendas", tipo: "moeda", destaque: true, valor: (d) => d.vendas.receita },
+    { chave: "imp", rotulo: "(−) Impostos", tipo: "moeda", valor: (d) => neg(d.vendas.impostos) },
+    { chave: "tax", rotulo: "(−) Taxas de cartão e canais", tipo: "moeda", valor: (d) => neg(d.vendas.taxas) },
+    { chave: "cmv", rotulo: "(−) Quanto custaram as peças vendidas", ajuda: "custo gravado em cada venda", tipo: "moeda", valor: (d) => neg(d.vendas.cmv) },
+    { chave: "mc", rotulo: "= Quanto sobra das vendas", ajuda: "margem de contribuição", tipo: "moeda", destaque: true, valor: (d) => d.vendas.margemContribuicao },
+    { chave: "mcp", rotulo: "Sobra das vendas %", tipo: "pct", valor: (d) => d.vendas.mcPercentual, totalPct: (t) => (t.receita > 0 ? t.mc / t.receita : null) },
+    { chave: "desp", rotulo: "(−) Quanto a loja gastou", ajuda: "despesas do mês, por competência", estimado: true, tipo: "moeda", valor: (d) => neg(d.despesas.total) },
+    ...(detalhe
+      ? categorias.map<LinhaDRE>((c) => ({ chave: `cat:${c}`, rotulo: c, nivel: 1, estimado: true, tipo: "moeda", valor: (d) => neg(d.despesas.porCategoria.find((x) => x.categoria === c)?.centavos ?? 0) }))
+      : []),
+    { chave: "res", rotulo: "= Quanto sobrou", ajuda: "resultado do mês", estimado: true, tipo: "moeda", destaque: true, valor: (d) => d.resultado },
+    { chave: "resp", rotulo: "Resultado %", estimado: true, tipo: "pct", valor: (d) => d.resultadoPercentual, totalPct: (t) => (t.receita > 0 ? t.resultado / t.receita : null) },
+    ...(pagoNoMes
+      ? [{ chave: "caixa", rotulo: "Contas pagas no mês", ajuda: "caixa: pelo dia do pagamento", info: true, tipo: "moeda", valor: (d: DRE) => pagoNoMes[d.mes] ?? 0 } satisfies LinhaDRE]
+      : []),
+  ];
+}
 
-export function AbaDRE({ dados, hoje }: { dados: DadosAnalise; hoje: string }) {
+function Comparacao({ atual, anterior }: { atual: number; anterior: number | null }) {
+  if (anterior === null) return null;
+  const d = atual - anterior;
+  if (d === 0) return <span className="text-xs text-texto-suave">igual ao mês anterior</span>;
+  return (
+    <span className="text-xs text-texto-suave">
+      <span className={`font-semibold ${d > 0 ? "text-status-dentro" : "text-status-prejuizo"}`}>
+        {d > 0 ? "+" : "−"}
+        {formatarMoeda(Math.abs(d))}
+      </span>{" "}
+      vs. mês anterior
+    </span>
+  );
+}
+
+/** O mês em linguagem simples, de cima para baixo, com o caminho até os lançamentos. */
+function ResumoDRE({ d, anterior, pago, ehMesAtual }: { d: DRE; anterior: DRE | null; pago: number | null; ehMesAtual: boolean }) {
+  const v = d.vendas;
+  const passos: { rotulo: string; valor: number; texto: string; href?: string; tom?: "menos" | "total" }[] = [
+    {
+      rotulo: "Quanto entrou",
+      valor: v.receita,
+      texto: `${formatarNumero(v.pedidos)} venda(s)${v.descontos > 0 ? `, já com ${formatarMoeda(v.descontos)} de desconto` : ""}${v.devolucoes > 0 ? ` e ${formatarMoeda(v.devolucoes)} de devoluções` : ""}`,
+      href: ehMesAtual ? "/pdv/pedidos?periodo=mes&status=concluido" : undefined,
+    },
+    { rotulo: "Impostos e taxas", valor: v.impostos + v.taxas, texto: "imposto, maquininha, canais e comissões", tom: "menos" },
+    { rotulo: "Quanto custaram as peças vendidas", valor: v.cmv, texto: "o que você pagou ao fornecedor pelas peças que saíram", tom: "menos", href: ehMesAtual ? "/relatorios?aba=vendas&periodo=mes&por=produto" : undefined },
+    { rotulo: "Quanto a loja gastou", valor: d.despesas.total, texto: "aluguel, contas e demais despesas do mês (cadastro)", tom: "menos", href: `/despesas?mes=${d.mes}` },
+  ];
+  return (
+    <Cartao className="mb-4">
+      <CabecalhoCartao titulo={`Resumo de ${nomeDoMes(d.mes)}`} descricao={ehMesAtual ? "Mês em andamento: vendas até hoje, despesas do mês inteiro." : undefined} />
+      <div className="grid gap-4 px-5 py-4 lg:grid-cols-[1fr_18rem]">
+        <ol className="space-y-2.5">
+          {passos.map((x) => {
+            const conteudo = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-texto">
+                    {x.tom === "menos" ? "− " : ""}
+                    {x.rotulo}
+                  </span>
+                  <span className="block text-xs text-texto-suave">{x.texto}</span>
+                </span>
+                <span className={`numeros shrink-0 font-serif text-lg font-semibold ${x.tom === "menos" ? "text-texto-suave" : "text-marrom"}`}>{formatarMoeda(x.valor)}</span>
+                {x.href && <ChevronRight size={16} className="shrink-0 text-texto-suave" aria-hidden />}
+              </>
+            );
+            return (
+              <li key={x.rotulo}>
+                {x.href ? (
+                  <Link href={x.href} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-calculado">
+                    {conteudo}
+                  </Link>
+                ) : (
+                  <div className="flex items-center gap-3 py-1.5">{conteudo}</div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="flex flex-col justify-between gap-3 rounded-2xl bg-creme/60 p-4">
+          <div>
+            <p className="flex items-center gap-1.5 text-xs font-medium text-texto-suave">
+              Quanto sobrou <Selo tipo="estimado" />
+            </p>
+            <p className={`numeros font-serif text-3xl font-semibold ${d.resultado < 0 ? "text-status-prejuizo" : "text-marrom"}`}>{formatarMoeda(d.resultado)}</p>
+            <p className="text-sm text-texto">{d.resultado > 0 ? "de lucro no mês" : d.resultado < 0 ? "de prejuízo no mês" : "nem lucro nem prejuízo"}</p>
+            <Comparacao atual={d.resultado} anterior={anterior && anterior.vendas.pedidos > 0 ? anterior.resultado : null} />
+          </div>
+          {pago !== null && (
+            <p className="border-t border-linha pt-3 text-xs text-texto-suave">
+              <span className="font-semibold text-texto">No caixa:</span> você pagou {formatarMoeda(pago)} em contas neste mês. A DRE usa a competência (o mês a que a despesa pertence), por isso os valores podem ser diferentes.
+            </p>
+          )}
+        </div>
+      </div>
+    </Cartao>
+  );
+}
+
+export function AbaDRE({ dados, hoje, pagoNoMes, detalhe, linkDetalhe }: { dados: DadosAnalise; hoje: string; pagoNoMes: Record<string, number> | null; detalhe: boolean; linkDetalhe: string }) {
   const todos = ultimosMeses(hoje.slice(0, 7), 12).map((m) => montarDRE(dados.pedidos, dados.despesas, m));
   // Começa no primeiro mês com venda registrada: antes disso a DRE mostraria só despesas, sem as vendas da loja.
   const primeiro = todos.findIndex((d) => d.vendas.pedidos > 0);
   const dres = primeiro === -1 ? [] : todos.slice(primeiro);
+  const categorias = [...new Set(dres.flatMap((d) => d.despesas.porCategoria.map((c) => c.categoria)))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const linhas = linhasDRE(categorias, detalhe, pagoNoMes);
   const total = (l: LinhaDRE) => dres.reduce((t, d) => t + (l.valor(d) ?? 0), 0);
   const tot = { receita: dres.reduce((t, d) => t + d.vendas.receita, 0), mc: dres.reduce((t, d) => t + d.vendas.margemContribuicao, 0), resultado: dres.reduce((t, d) => t + d.resultado, 0) };
   const fmt = (l: LinhaDRE, v: number | null) => (l.tipo === "moeda" ? formatarMoeda(v) : l.tipo === "pct" ? formatarPercentual(v, 1) : formatarNumero(v));
   const csv = (l: LinhaDRE, v: number | null) => (l.tipo === "moeda" ? reaisCsv(v) : l.tipo === "pct" ? pctCsv(v) : v);
+  const separador = (l: LinhaDRE) => (l.info ? "border-t-2 border-linha pt-3 text-texto-suave" : "");
   const colunas: ColunaRelatorio<LinhaDRE>[] = [
     {
       titulo: "Linha",
       tela: (l) => (
-        <span className={`flex items-center gap-1.5 whitespace-nowrap ${l.destaque ? "font-semibold text-marrom" : ""}`}>
-          {l.rotulo} {l.estimado && l.chave === "fix" && <Selo tipo="estimado" />}
+        <span className={`block min-w-48 ${l.nivel ? "pl-5 text-texto-suave" : ""} ${l.destaque ? "font-semibold text-marrom" : ""} ${separador(l)}`}>
+          {l.chave === "desp" && categorias.length > 0 ? (
+            <Link href={linkDetalhe} className="inline-flex items-center gap-1 underline-offset-4 hover:underline" aria-expanded={detalhe}>
+              <ChevronRight size={14} className={`transition-transform ${detalhe ? "rotate-90" : ""}`} aria-hidden />
+              {l.rotulo}
+            </Link>
+          ) : (
+            l.rotulo
+          )}
+          {l.ajuda && <span className="block text-[0.7rem] font-normal text-texto-suave">{l.ajuda}</span>}
         </span>
       ),
-      csv: (l) => `${l.rotulo}${l.estimado ? " (estimado)" : ""}`,
+      csv: (l) => `${l.nivel ? "   " : ""}${l.rotulo}${l.estimado ? " (estimado)" : ""}`,
       classe: "sticky left-0 z-10 bg-papel",
     },
     ...dres.map<ColunaRelatorio<LinhaDRE>>((d) => ({
@@ -217,7 +324,7 @@ export function AbaDRE({ dados, hoje }: { dados: DadosAnalise; hoje: string }) {
       direita: true,
       tela: (l) => {
         const v = l.valor(d);
-        return <span className={`${l.destaque ? "font-semibold" : ""} ${v !== null && v < 0 && l.destaque ? "text-status-prejuizo" : ""}`}>{fmt(l, v)}</span>;
+        return <span className={`block ${l.destaque ? "font-semibold" : ""} ${l.nivel ? "text-texto-suave" : ""} ${v !== null && v < 0 && l.destaque ? "text-status-prejuizo" : ""} ${separador(l)}`}>{fmt(l, v)}</span>;
       },
       csv: (l) => csv(l, l.valor(d)),
     })),
@@ -226,23 +333,29 @@ export function AbaDRE({ dados, hoje }: { dados: DadosAnalise; hoje: string }) {
       direita: true,
       tela: (l) => {
         const v = l.totalPct ? l.totalPct(tot) : total(l);
-        return <span className="font-semibold">{fmt(l, v)}</span>;
+        return <span className={`block font-semibold ${separador(l)}`}>{fmt(l, v)}</span>;
       },
       csv: (l) => csv(l, l.totalPct ? l.totalPct(tot) : total(l)),
     },
   ];
+  const atual = dres[dres.length - 1] ?? null;
+  const anterior = dres.length > 1 ? dres[dres.length - 2]! : null;
   return (
-    <Cartao>
-      <CabecalhoCartao
-        titulo="DRE mensal"
-        descricao={
-          <span className="flex flex-wrap items-center gap-1.5">
-            Vendas: valores gravados em cada venda <Selo tipo="realizado" /> Despesas: cadastro de hoje (fixas convertidas para mês e únicas no mês da data) <Selo tipo="estimado" /> Começa no primeiro mês com venda registrada nos últimos 12 meses. * Mês em andamento: as vendas são até hoje e as despesas, do mês inteiro.
-          </span>
-        }
-      />
-      <TabelaRelatorio linhas={dres.length ? LINHAS_DRE : []} colunas={colunas} chave={(l) => l.chave} nomeArquivo={`dre-mensal-${hoje}`} vazio="Nenhuma venda registrada nos últimos 12 meses." />
-    </Cartao>
+    <>
+      {atual && <ResumoDRE d={atual} anterior={anterior} pago={pagoNoMes ? (pagoNoMes[atual.mes] ?? 0) : null} ehMesAtual={atual.mes === hoje.slice(0, 7)} />}
+      <Cartao>
+        <CabecalhoCartao
+          titulo="DRE mês a mês"
+          descricao={
+            <span className="flex flex-wrap items-center gap-1.5">
+              Vendas com os valores gravados em cada venda. Despesas do cadastro de hoje (fixas convertidas para mês, únicas no mês da data) <Selo tipo="estimado" /> Por competência: cada venda e cada despesa contam no mês a que pertencem.
+              {categorias.length > 0 && <> Toque em “Quanto a loja gastou” para {detalhe ? "esconder" : "ver"} as categorias.</>} * Mês em andamento.
+            </span>
+          }
+        />
+        <TabelaRelatorio linhas={dres.length ? linhas : []} colunas={colunas} chave={(l) => l.chave} nomeArquivo={`dre-mensal-${hoje}`} vazio="Nenhuma venda registrada nos últimos 12 meses." />
+      </Cartao>
+    </>
   );
 }
 

@@ -147,5 +147,22 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 - Precificação simples: o cadastro rápido da P1 já mostra preço sugerido, mínimo e status ao vivo; a revisão da tela de preços fica junto do acabamento da P4.
 - Não testado com dados reais nem em aparelhos reais.
 
+## 2026-12-06 · P3: Início, DRE, agenda e central de ajuda
+**Entregue**
+- **Início** (antigo Dashboard): saudação pelo horário de São Paulo, seletor de mês, ações rápidas (Nova venda, Nova peça, Registrar despesa, Adicionar cliente, Entrada no estoque, que já abrem o formulário certo), indicadores Faturamento, Resultado, Vendas, Ticket médio e Quanto sobra das vendas, cada um comparado com o mês anterior. Uma linha só explica realizado, estimado e projetado (sem selo repetido em cada cartão).
+- Alertas ganham **contas atrasadas e vencendo em até 3 dias**; quadro **Próximos dias** com tarefas, contas, aniversários e meta; gráficos sem vendas viram um aviso curto com botão, em vez de gráfico vazio.
+- **Guia de primeiros passos** no Início, com passos conferidos nos dados (peça, estoque, despesas, cliente, venda); some quando tudo está feito ou quando ela dispensa, e volta pela Ajuda.
+- **DRE**: resumo do mês em linguagem simples (Quanto entrou, Impostos e taxas, Quanto custaram as peças vendidas, Quanto a loja gastou, Quanto sobrou) com link para os lançamentos; tabela mês a mês com linha de **Devoluções e trocas**, despesas por categoria ao tocar em "Quanto a loja gastou" e linha informativa de **contas pagas no mês (caixa)** separada da competência.
+- **Agenda** (antiga Tarefas): quadro **Hoje** no topo; vencimentos de contas, aniversários de clientes e metas aparecem sozinhos no mês, na semana e na lista (dá para esconder); atalhos Post, Stories, Reels, Campanha, Lançamento e Compra de fornecedor ao criar tarefa.
+- **Central de ajuda** (`/ajuda`): 13 temas com passo a passo, dicas e link para a tela, busca sem acento; o botão de ajuda abre direto no tema da tela em que ela está.
+
+**Como foi verificado**
+- `npm test`: 347 testes (41 arquivos), incluindo agenda automática, busca da ajuda, contas pagas por mês e a identidade bruta − descontos − devoluções = receita. `npm run lint`, `npm run typecheck` e `next build` sem erros.
+- No navegador, em 375 px e no computador, com página temporária de dados fictícios (apagada): Início, DRE, Agenda e Ajuda.
+
+**Pendente**
+- Continua valendo aplicar as migrations 0008 a 0010 no Supabase: sem a 0010, os alertas de contas, a linha de caixa da DRE e os vencimentos na agenda simplesmente não aparecem.
+- Não testado com dados reais nem em aparelhos reais.
+
 ## Próximo passo
 Aplicar as migrations 0002 a 0006 no Supabase, desligar o cadastro público, criar a conta da proprietária e conferir tudo com dados reais. Depois, 4.5 (importação do resto da planilha) e Fase 5 (publicação).

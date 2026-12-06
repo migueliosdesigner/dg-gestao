@@ -15,10 +15,12 @@ import { PainelDespesas } from "./painel";
 
 export const metadata: Metadata = { title: "Despesas" };
 
-export default async function PaginaDespesas({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+export default async function PaginaDespesas({ searchParams }: { searchParams: Promise<{ mes?: string; nova?: string }> }) {
   const { supabase } = await obterSessao();
   const hoje = diaEmSaoPaulo(new Date());
-  const pedido = (await searchParams).mes;
+  const sp = await searchParams;
+  const pedido = sp.mes;
+  const abrirNova = sp.nova === "1";
   const mes = pedido && /^\d{4}-(0[1-9]|1[0-2])$/.test(pedido) ? pedido : hoje.slice(0, 7);
   const { de, ate } = limitesDoMes(mes);
   let dados;
@@ -52,7 +54,7 @@ export default async function PaginaDespesas({ searchParams }: { searchParams: P
   return (
     <>
       <CabecalhoPagina titulo="Despesas e contas" descricao="O que vence em cada mês e as despesas da loja que entram no preço das peças." />
-      <ContasDoMes mes={mes} hoje={hoje} contas={contas} categorias={categorias} disponivel={disponivel} despesasAtivas={loja.despesas.filter((d) => d.ativa).length} />
+      <ContasDoMes mes={mes} hoje={hoje} contas={contas} categorias={categorias} disponivel={disponivel} despesasAtivas={loja.despesas.filter((d) => d.ativa).length} abrirNova={abrirNova} />
       <h2 className="mb-3 font-serif text-2xl font-semibold text-marrom">Despesas cadastradas</h2>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <CartaoKpi rotulo="Despesas fixas por mês" valor={formatarMoeda(fixas)} icone={Wallet} tipo="estimado" detalhe="Ativas, convertidas para mês" />
@@ -78,7 +80,7 @@ export default async function PaginaDespesas({ searchParams }: { searchParams: P
           detalhe="Definido em Configurações"
         />
       </div>
-      <PainelDespesas despesas={loja.despesas} categorias={categorias} />
+      <PainelDespesas despesas={loja.despesas} categorias={categorias} abrirNova={abrirNova && !disponivel} />
     </>
   );
 }

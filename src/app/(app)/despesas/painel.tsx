@@ -76,11 +76,11 @@ function FormDespesa({ despesa, categorias, aoTerminar }: { despesa: LinhaDespes
   );
 }
 
-export function PainelDespesas({ despesas, categorias }: { despesas: LinhaDespesa[]; categorias: LinhaCategoria[] }) {
+export function PainelDespesas({ despesas, categorias, abrirNova = false }: { despesas: LinhaDespesa[]; categorias: LinhaCategoria[]; abrirNova?: boolean }) {
   const router = useRouter();
   const notificar = useNotificar();
   const [pendente, iniciar] = useTransition();
-  const [dialogo, setDialogo] = useState<{ aberto: boolean; despesa: LinhaDespesa | null }>({ aberto: false, despesa: null });
+  const [dialogo, setDialogo] = useState<{ aberto: boolean; despesa: LinhaDespesa | null }>({ aberto: abrirNova, despesa: null });
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const [situacao, setSituacao] = useState("ativas");

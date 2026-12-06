@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight, Flag, List, Plus, Repeat, Rows3, Tags, Trash2 } from "lucide-react";
+import { Cake, CalendarDays, ChevronLeft, ChevronRight, Flag, List, Plus, Receipt, Repeat, Rows3, Tags, Target, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { ListaCategorias } from "@/app/(app)/configuracoes/categorias";
@@ -14,7 +15,9 @@ import { useNotificar } from "@/components/ui/notificacoes";
 import { Etiqueta } from "@/components/ui/selo";
 import type { ResultadoAcao } from "@/lib/acoes";
 import type { LinhaCategoria } from "@/lib/dados/mapeadores";
+import { formatarMoeda } from "@/lib/formatos";
 import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
+import { eventosAutomaticos, type EntradaAutomaticos, type EventoAutomatico } from "@/lib/tarefas/automaticos";
 import { partesSP } from "@/lib/tarefas/datas";
 import { diaISO, diasDaSemana, expandirOcorrencias, gradeDoMes, paraData, type Ocorrencia, type Recorrencia } from "@/lib/tarefas/recorrencia";
 import { PRIORIDADES, RECORRENCIAS, STATUS_TAREFA } from "@/lib/validacao/operacao";
@@ -36,6 +39,10 @@ export interface TarefaDoCalendario {
 }
 
 type Vista = "mes" | "semana" | "lista";
+export type DadosAutomaticos = Pick<EntradaAutomaticos, "contas" | "clientes" | "metas">;
+const ICONE_AUTO = { conta: Receipt, aniversario: Cake, meta: Target } as const;
+/** Atalhos de planejamento: preenchem o começo do título. */
+const MODELOS = ["Post", "Stories", "Reels", "Campanha", "Lançamento", "Compra de fornecedor"] as const;
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const COR_PADRAO = "#C9A27E";
 const ROTULO_ORIGEM: Record<string, string> = { "alerta:estoque": "Alerta de estoque", "alerta:margem": "Alerta de margem" };
@@ -65,12 +72,29 @@ function FormTarefa({ tarefa, dia, categorias, aoTerminar }: { tarefa: TarefaDoC
   const erro = (c: string) => (!estado.ok ? estado.campos?.[c] : undefined);
   const t = tarefa;
   const ini = t ? partesSP(t.inicio) : null;
+  const [titulo, setTitulo] = useState(t?.titulo ?? "");
   return (
     <form action={acao} className="grid gap-4 sm:grid-cols-2" noValidate>
       {t && <input type="hidden" name="id" value={t.id} />}
       {t?.origem && <input type="hidden" name="origem" value={t.origem} />}
       {t?.origem_id && <input type="hidden" name="origem_id" value={t.origem_id} />}
-      <Campo rotulo="Título" name="titulo" defaultValue={t?.titulo} obrigatorio erro={erro("titulo")} classeEnvoltorio="sm:col-span-2" autoFocus placeholder="Ex.: Pagar fornecedor, live de lançamento…" />
+      <div className="sm:col-span-2">
+        <Campo rotulo="Título" name="titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} obrigatorio erro={erro("titulo")} autoFocus placeholder="Ex.: Pagar fornecedor, live de lançamento…" />
+        {!t && (
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Modelos de tarefa">
+            {MODELOS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setTitulo((atual) => `${m}: ${atual.replace(/^[^:]{1,25}:\s*/, "")}`)}
+                className="min-h-9 rounded-full border border-linha px-3 text-xs font-semibold text-texto-suave hover:border-caramelo hover:text-texto"
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <Campo rotulo="Data" name="dia" type="date" defaultValue={ini?.dia ?? dia} obrigatorio erro={erro("dia")} />
       <div className="grid grid-cols-2 gap-2">
         <Campo rotulo="Início" name="hora_inicio" type="time" defaultValue={t && !t.dia_inteiro ? ini?.hora : ""} erro={erro("hora_inicio")} ajuda="Vazio = dia todo" />
@@ -144,7 +168,7 @@ function FormTarefa({ tarefa, dia, categorias, aoTerminar }: { tarefa: TarefaDoC
 // ---------------------------------------------------------------
 // Painel
 // ---------------------------------------------------------------
-export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalendario[]; categorias: LinhaCategoria[] }) {
+export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: TarefaDoCalendario[]; categorias: LinhaCategoria[]; automaticos: DadosAutomaticos }) {
   const router = useRouter();
   const notificar = useNotificar();
   const [pendente, iniciar] = useTransition();
@@ -153,6 +177,7 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
   const [foco, setFoco] = useState(hoje); // dia de referência da navegação
   const [selecionado, setSelecionado] = useState(hoje);
   const [soAbertas, setSoAbertas] = useState(false);
+  const [verAutomaticos, setVerAutomaticos] = useState(true);
   const [categoria, setCategoria] = useState("");
   const [dialogo, setDialogo] = useState<{ aberto: boolean; tarefa: TarefaDoCalendario | null; dia: string }>({ aberto: false, tarefa: null, dia: hoje });
   const [gerirCategorias, setGerirCategorias] = useState(false);
@@ -170,6 +195,14 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
   for (const o of ocorrencias) porDia.set(o.dia, [...(porDia.get(o.dia) ?? []), o]);
   for (const l of porDia.values()) l.sort((a, b) => (a.tarefa.dia_inteiro ? "" : a.tarefa.inicio).localeCompare(b.tarefa.dia_inteiro ? "" : b.tarefa.inicio));
   const atrasadas = visiveis.filter((t) => !t.recorrencia && t.status !== "feito" && partesSP(t.inicio).dia < hoje);
+  // Vencimentos, aniversários e metas entram sozinhos (somente leitura: cada um abre a própria tela).
+  // Janela visível e sempre o dia de hoje (para o quadro "Hoje").
+  const autos = verAutomaticos ? eventosAutomaticos({ ...automaticos, de: janela.de < hoje ? janela.de : hoje, ate: janela.ate > hoje ? janela.ate : hoje, hoje, moeda: formatarMoeda }) : [];
+  const autoPorDia = new Map<string, EventoAutomatico[]>();
+  for (const e of autos) autoPorDia.set(e.dia, [...(autoPorDia.get(e.dia) ?? []), e]);
+  const doDia = (dia: string) => ({ tarefas: porDia.get(dia) ?? [], autos: autoPorDia.get(dia) ?? [] });
+  const hojeTarefas = expandirOcorrencias(visiveis, hoje, hoje).filter((o) => o.tarefa.status !== "feito");
+  const hojeAutos = autoPorDia.get(hoje) ?? [];
 
   const navegar = (passo: number) => {
     if (vista === "mes") setFoco(diaISO(new Date(dFoco.getFullYear(), dFoco.getMonth() + passo, 1)));
@@ -238,6 +271,39 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
     );
   };
 
+  const chipAuto = (e: EventoAutomatico, quebrar = false) => {
+    const Icone = ICONE_AUTO[e.tipo];
+    const cor = e.tom === "erro" ? "text-status-prejuizo" : e.tom === "alerta" ? "text-status-abaixo" : "text-texto-suave";
+    return (
+      <Link
+        key={e.id}
+        href={e.href}
+        onClick={(ev) => ev.stopPropagation()}
+        title={[e.titulo, e.detalhe].filter(Boolean).join(" · ")}
+        className={`flex gap-1 rounded-md border border-dashed border-linha px-1.5 hover:bg-creme ${quebrar ? "items-start py-1 text-xs" : "items-center truncate py-0.5 text-[0.7rem]"}`}
+      >
+        <Icone size={11} className={`mt-0.5 shrink-0 ${cor}`} aria-hidden />
+        <span className={quebrar ? "" : "truncate"}>{e.titulo}</span>
+      </Link>
+    );
+  };
+
+  const itemAuto = (e: EventoAutomatico) => {
+    const Icone = ICONE_AUTO[e.tipo];
+    const cor = e.tom === "erro" ? "text-status-prejuizo" : e.tom === "alerta" ? "text-status-abaixo" : "text-texto-suave";
+    return (
+      <li key={e.id}>
+        <Link href={e.href} className="flex items-center gap-3 px-4 py-2.5 hover:bg-calculado">
+          <Icone size={15} className={`shrink-0 ${cor}`} aria-hidden />
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="font-medium">{e.titulo}</span>
+            <span className="block truncate text-xs text-texto-suave">{[e.detalhe, "automático"].filter(Boolean).join(" · ")}</span>
+          </span>
+        </Link>
+      </li>
+    );
+  };
+
   const itemLista = (o: Ocorrencia<TarefaDoCalendario>) => {
     const t = o.tarefa;
     const feito = t.status === "feito";
@@ -257,13 +323,14 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
     );
   };
 
-  const doDiaSelecionado = porDia.get(selecionado) ?? [];
+  const doDiaSelecionado = doDia(selecionado);
+  const diasDaLista = [...new Set([...porDia.keys(), ...autoPorDia.keys()])].filter((d) => d >= janela.de).sort();
 
   return (
     <>
       <CabecalhoPagina
-        titulo="Tarefas"
-        descricao="Calendário da loja: pagamentos, reposições, lives e compromissos, com cores por categoria."
+        titulo="Agenda"
+        descricao="Tarefas, campanhas, posts e compras. Vencimentos de contas, aniversários e metas entram sozinhos."
         acoes={
           <>
             <Botao variante="secundario" onClick={() => setGerirCategorias(true)}>
@@ -275,6 +342,23 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
           </>
         }
       />
+
+      <Cartao className="mb-4 border-caramelo">
+        <div className="flex items-center justify-between border-b border-linha px-4 py-2.5">
+          <h2 className="text-sm font-semibold text-marrom">Hoje · {diaCurto(hoje)}</h2>
+          <Botao variante="fantasma" tamanho="sm" onClick={() => abrirNova(hoje)}>
+            <Plus size={14} aria-hidden /> Tarefa para hoje
+          </Botao>
+        </div>
+        {hojeTarefas.length === 0 && hojeAutos.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-texto-suave">Nada para hoje.</p>
+        ) : (
+          <ul className="divide-y divide-linha">
+            {hojeAutos.map(itemAuto)}
+            {hojeTarefas.map(itemLista)}
+          </ul>
+        )}
+      </Cartao>
 
       {atrasadas.length > 0 && (
         <Cartao className="mb-4 border-status-abaixo/50">
@@ -318,6 +402,9 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
             <label className="flex items-center gap-1.5 text-xs text-texto-suave">
               <input type="checkbox" className="size-4 accent-[var(--marrom)]" checked={soAbertas} onChange={(e) => setSoAbertas(e.target.checked)} /> Esconder feitas
             </label>
+            <label className="flex items-center gap-1.5 text-xs text-texto-suave">
+              <input type="checkbox" className="size-4 accent-[var(--marrom)]" checked={verAutomaticos} onChange={(e) => setVerAutomaticos(e.target.checked)} /> Contas e aniversários
+            </label>
             <div className="flex rounded-lg border border-linha p-0.5" role="group" aria-label="Vista">
               {(
                 [
@@ -346,6 +433,7 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
             <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-linha bg-linha">
               {dias.map((dia) => {
                 const lista = porDia.get(dia) ?? [];
+                const auto = autoPorDia.get(dia) ?? [];
                 const doMes = paraData(dia).getMonth() === dFoco.getMonth();
                 const ehHoje = dia === hoje;
                 const sel = dia === selecionado;
@@ -354,7 +442,7 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
                     key={dia}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${diaCurto(dia)}, ${lista.length} tarefa(s)`}
+                    aria-label={`${diaCurto(dia)}, ${lista.length} tarefa(s)${auto.length ? `, ${auto.length} lembrete(s)` : ""}`}
                     onClick={() => setSelecionado(dia)}
                     onDoubleClick={() => abrirNova(dia)}
                     onKeyDown={(e) => e.key === "Enter" && setSelecionado(dia)}
@@ -364,13 +452,15 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
                   >
                     <span className={`numeros mb-1 inline-flex size-6 items-center justify-center rounded-full text-xs ${ehHoje ? "bg-marrom font-semibold text-creme" : ""}`}>{paraData(dia).getDate()}</span>
                     <div className="hidden space-y-0.5 sm:block">
-                      {lista.slice(0, 3).map((o) => chip(o))}
-                      {lista.length > 3 && <p className="px-1 text-[0.65rem] text-texto-suave">+{lista.length - 3} mais</p>}
+                      {auto.slice(0, 2).map((e) => chipAuto(e))}
+                      {lista.slice(0, 3 - Math.min(auto.length, 2)).map((o) => chip(o))}
+                      {lista.length + auto.length > 3 && <p className="px-1 text-[0.65rem] text-texto-suave">+{lista.length + auto.length - Math.min(auto.length, 2) - Math.min(lista.length, 3 - Math.min(auto.length, 2))} mais</p>}
                     </div>
                     <div className="flex flex-wrap gap-0.5 sm:hidden">
                       {lista.slice(0, 4).map((o) => (
                         <span key={`${o.tarefa.id}-${o.dia}`} className="size-1.5 rounded-full" style={{ background: o.tarefa.categoria_id ? cor.get(o.tarefa.categoria_id) : COR_PADRAO }} aria-hidden />
                       ))}
+                      {auto.length > 0 && <span className={`size-1.5 rounded-full border ${auto.some((e) => e.tom === "erro") ? "border-status-prejuizo bg-status-prejuizo" : "border-texto-suave"}`} aria-hidden />}
                     </div>
                   </div>
                 );
@@ -392,7 +482,10 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
                       <Plus size={14} aria-hidden />
                     </button>
                   </div>
-                  <div className="space-y-1">{lista.map((o) => chip(o, true))}</div>
+                  <div className="space-y-1">
+                    {(autoPorDia.get(dia) ?? []).map((e) => chipAuto(e, true))}
+                    {lista.map((o) => chip(o, true))}
+                  </div>
                 </div>
               );
             })}
@@ -400,21 +493,27 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
         )}
 
         {vista === "lista" &&
-          (ocorrencias.length === 0 ? (
+          (diasDaLista.length === 0 ? (
             <p className="p-6 text-center text-sm text-texto-suave">Nada agendado nos próximos 45 dias.</p>
           ) : (
             <div className="divide-y divide-linha">
-              {[...porDia.entries()].map(([dia, lista]) => (
-                <section key={dia}>
-                  <h3 className={`bg-creme/50 px-4 py-1.5 text-xs font-semibold ${dia === hoje ? "text-marrom" : "text-texto-suave"}`}>{dia === hoje ? `Hoje · ${diaCurto(dia)}` : diaCurto(dia)}</h3>
-                  <ul className="divide-y divide-linha">{lista.map(itemLista)}</ul>
-                </section>
-              ))}
+              {diasDaLista.map((dia) => {
+                const d = doDia(dia);
+                return (
+                  <section key={dia}>
+                    <h3 className={`bg-creme/50 px-4 py-1.5 text-xs font-semibold ${dia === hoje ? "text-marrom" : "text-texto-suave"}`}>{dia === hoje ? `Hoje · ${diaCurto(dia)}` : diaCurto(dia)}</h3>
+                    <ul className="divide-y divide-linha">
+                      {d.autos.map(itemAuto)}
+                      {d.tarefas.map(itemLista)}
+                    </ul>
+                  </section>
+                );
+              })}
             </div>
           ))}
       </Cartao>
 
-      {vista === "mes" && (
+      {vista === "mes" && selecionado !== hoje && (
         <Cartao className="mt-4">
           <div className="flex items-center justify-between border-b border-linha px-4 py-2.5">
             <h3 className="text-sm font-semibold">{diaCurto(selecionado)}</h3>
@@ -422,7 +521,14 @@ export function PainelTarefas({ tarefas, categorias }: { tarefas: TarefaDoCalend
               <Plus size={14} aria-hidden /> Tarefa neste dia
             </Botao>
           </div>
-          {doDiaSelecionado.length === 0 ? <p className="p-4 text-sm text-texto-suave">Nada neste dia.</p> : <ul className="divide-y divide-linha">{doDiaSelecionado.map(itemLista)}</ul>}
+          {doDiaSelecionado.tarefas.length + doDiaSelecionado.autos.length === 0 ? (
+            <p className="p-4 text-sm text-texto-suave">Nada neste dia.</p>
+          ) : (
+            <ul className="divide-y divide-linha">
+              {doDiaSelecionado.autos.map(itemAuto)}
+              {doDiaSelecionado.tarefas.map(itemLista)}
+            </ul>
+          )}
         </Cartao>
       )}
 

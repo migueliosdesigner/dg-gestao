@@ -1,6 +1,7 @@
-import { AlertTriangle, BadgePercent, Cake, CalendarClock, ChevronLeft, ChevronRight, CircleDollarSign, PackageX, Receipt, ShoppingBag, Shirt, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgePercent, Cake, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, CircleDollarSign, PackagePlus, PackageX, Receipt, ShoppingBag, Shirt, Target, TrendingUp, UserPlus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BoasVindas, type PassoBoasVindas } from "@/components/comum/boas-vindas";
 import { BarrasHorizontais, Colunas, Progresso } from "@/components/graficos/barras";
 import { Cartao, CabecalhoCartao, CartaoKpi } from "@/components/ui/cartao";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
@@ -11,6 +12,7 @@ import { formatarData, formatarMoeda, formatarNumero, formatarPercentual } from 
 import { EXPLICACOES } from "@/lib/relatorios/explicacoes";
 import type { Painel } from "@/lib/relatorios/painel";
 import { deslocarMes, nomeDoMes } from "@/lib/relatorios/periodo";
+import type { ItemAgenda } from "@/lib/tarefas/automaticos";
 import { EditarMeta } from "./meta";
 
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -42,35 +44,100 @@ function Alerta({ href, icone: Icone, texto, quantidade, tom }: { href: string; 
   );
 }
 
-export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoje: string; meta: MetaMes | null }) {
+const ACOES_RAPIDAS = [
+  { href: "/pdv", rotulo: "Nova venda", icone: ShoppingBag },
+  { href: "/produtos/novo", rotulo: "Nova peça", icone: Shirt },
+  { href: "/despesas?nova=1", rotulo: "Registrar despesa", icone: Receipt },
+  { href: "/clientes?nova=1", rotulo: "Adicionar cliente", icone: UserPlus },
+  {
+    href: "/estoque?entrada=1",
+    rotulo: "Entrada no estoque",
+    icone: PackagePlus,
+  },
+] as const;
+
+const ICONE_AGENDA = {
+  tarefa: CalendarClock,
+  conta: Receipt,
+  aniversario: Cake,
+  meta: Target,
+} as const;
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+function rotuloDia(dia: string, hoje: string): string {
+  if (dia < hoje) return "Atrasada";
+  const d = new Date(`${dia}T12:00:00Z`);
+  const amanha = new Date(Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1, +hoje.slice(8, 10) + 1)).toISOString().slice(0, 10);
+  if (dia === hoje) return "Hoje";
+  if (dia === amanha) return "Amanhã";
+  return `${SEMANA[d.getUTCDay()]}, ${formatarData(dia).slice(0, 5)}`;
+}
+
+function Diferenca({ atual, anterior, formatar }: { atual: number; anterior: number; formatar: (v: number) => string }) {
+  const d = atual - anterior;
+  const cor = d > 0 ? "text-status-dentro" : d < 0 ? "text-status-prejuizo" : "";
+  return (
+    <>
+      <span className={`font-semibold ${cor}`}>
+        {d > 0 ? "+" : d < 0 ? "−" : ""}
+        {formatar(Math.abs(d))}
+      </span>{" "}
+      vs. mês anterior
+    </>
+  );
+}
+
+interface Contas {
+  quantidade: number;
+  centavos: number;
+}
+
+export function PainelDashboard({
+  painel: p,
+  hoje,
+  meta,
+  saudacao,
+  agenda,
+  contasAtrasadas,
+  contasVencendo,
+  passos,
+}: {
+  painel: Painel;
+  hoje: string;
+  meta: MetaMes | null;
+  saudacao: string;
+  agenda: ItemAgenda[];
+  contasAtrasadas: Contas;
+  contasVencendo: Contas;
+  passos: PassoBoasVindas[];
+}) {
   const mesAtual = hoje.slice(0, 7);
   const proximo = deslocarMes(p.mes, 1);
   const g = p.progresso;
   const a = p.alertas;
-  const totalAlertas = a.variantesRepor + a.variantesSemEstoque + a.reajustesPendentes + a.prejuizo + a.abaixoMargem + a.semPreco + a.tarefasAtrasadas.length + a.aniversariantes.length;
+  const totalAlertas = a.variantesRepor + a.variantesSemEstoque + a.reajustesPendentes + a.prejuizo + a.abaixoMargem + a.semPreco + a.tarefasAtrasadas.length + contasAtrasadas.quantidade + contasVencendo.quantidade;
   const semVendas = p.atual.pedidos === 0;
+  const doMesAnterior = p.meses.find((m) => m.mes === p.mesAnterior);
+  const ehMesAtual = p.mes === mesAtual;
+  const seisMesesVazios = p.meses.every((m) => m.pedidos === 0);
 
   return (
     <>
       <CabecalhoPagina
-        titulo="Dashboard"
-        descricao={
-          <span className="flex flex-wrap items-center gap-2">
-            Vendas registradas no sistema <Selo tipo="realizado" /> e cadastro de despesas e produtos <Selo tipo="estimado" />
-          </span>
-        }
+        titulo="Início"
+        descricao={`${saudacao}! ${ehMesAtual ? "Veja como a loja está neste mês." : `Você está vendo ${nomeDoMes(p.mes)}.`}`}
         acoes={
-          <nav className="flex items-center gap-1 rounded-xl border border-linha bg-papel p-1" aria-label="Mês do dashboard">
-            <Link href={`/dashboard?mes=${p.mesAnterior}`} className="rounded-lg p-2 text-texto-suave hover:bg-creme" aria-label={`Mês anterior (${nomeDoMes(p.mesAnterior)})`}>
+          <nav className="flex items-center gap-1 rounded-xl border border-linha bg-papel p-1" aria-label="Mês do Início">
+            <Link href={`/dashboard?mes=${p.mesAnterior}`} className="flex size-10 items-center justify-center rounded-lg text-texto-suave hover:bg-creme" aria-label={`Mês anterior (${nomeDoMes(p.mesAnterior)})`}>
               <ChevronLeft size={16} aria-hidden />
             </Link>
-            <span className="min-w-36 text-center text-sm font-semibold text-marrom">{maiuscula(nomeDoMes(p.mes))}</span>
+            <span className="min-w-36 flex-1 text-center text-sm font-semibold text-marrom">{maiuscula(nomeDoMes(p.mes))}</span>
             {p.mes < mesAtual ? (
-              <Link href={proximo === mesAtual ? "/dashboard" : `/dashboard?mes=${proximo}`} className="rounded-lg p-2 text-texto-suave hover:bg-creme" aria-label={`Próximo mês (${nomeDoMes(proximo)})`}>
+              <Link href={proximo === mesAtual ? "/dashboard" : `/dashboard?mes=${proximo}`} className="flex size-10 items-center justify-center rounded-lg text-texto-suave hover:bg-creme" aria-label={`Próximo mês (${nomeDoMes(proximo)})`}>
                 <ChevronRight size={16} aria-hidden />
               </Link>
             ) : (
-              <span className="p-2 text-linha" aria-hidden>
+              <span className="flex size-10 items-center justify-center text-linha" aria-hidden>
                 <ChevronRight size={16} />
               </span>
             )}
@@ -78,50 +145,73 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
         }
       />
 
+      <nav aria-label="Ações rápidas" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
+        {ACOES_RAPIDAS.map(({ href, rotulo, icone: Icone }, i) => (
+          <Link
+            key={href}
+            href={href}
+            className={`flex min-h-12 shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
+              i === 0 ? "border-marrom bg-marrom text-creme hover:opacity-90" : "border-linha bg-papel text-texto hover:border-caramelo"
+            }`}
+          >
+            <Icone size={17} strokeWidth={1.8} aria-hidden />
+            {rotulo}
+          </Link>
+        ))}
+      </nav>
+
+      <BoasVindas passos={passos} />
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <CartaoKpi
           rotulo="Faturamento"
-          tipo="realizado"
           icone={CircleDollarSign}
           valor={formatarMoeda(p.atual.receita)}
-          detalhe={<Variacao valor={p.variacaoReceita} />}
+          detalhe={
+            <>
+              <Variacao valor={p.variacaoReceita} />
+              {p.atual.devolucoes > 0 && <span className="block">devoluções: {formatarMoeda(p.atual.devolucoes)}</span>}
+            </>
+          }
           explicacao={<Explicacao titulo="Faturamento" texto={EXPLICACOES.faturamento} />}
-        />
-        <CartaoKpi
-          rotulo="Margem de contribuição"
-          tipo="realizado"
-          icone={BadgePercent}
-          valor={formatarMoeda(p.atual.margemContribuicao)}
-          detalhe={p.atual.mcPercentual === null ? "sem vendas" : `${formatarPercentual(p.atual.mcPercentual, 1)} do faturamento`}
-          destaque={p.atual.margemContribuicao < 0 ? "alerta" : "normal"}
-          explicacao={<Explicacao titulo="Margem de contribuição" texto={EXPLICACOES.margemContribuicao} />}
         />
         <CartaoKpi
           rotulo="Resultado do mês"
           tipo="estimado"
           icone={TrendingUp}
           valor={formatarMoeda(p.dre.resultado)}
-          detalhe={`margem − ${formatarMoeda(p.dre.despesas.total)} de despesas`}
+          detalhe={doMesAnterior && doMesAnterior.pedidos > 0 ? <Diferenca atual={p.dre.resultado} anterior={doMesAnterior.resultado} formatar={formatarMoeda} /> : `já descontadas ${formatarMoeda(p.dre.despesas.total)} de despesas`}
           destaque={p.dre.resultado < 0 ? "alerta" : "normal"}
           explicacao={<Explicacao titulo="Resultado do mês" texto={EXPLICACOES.resultado} />}
         />
         <CartaoKpi
-          rotulo="Ticket médio"
-          tipo="realizado"
-          icone={Receipt}
-          valor={formatarMoeda(p.atual.ticketMedio)}
-          detalhe={`${formatarNumero(p.atual.pedidos)} pedido(s)`}
-          explicacao={<Explicacao titulo="Ticket médio" texto={EXPLICACOES.ticketMedio} />}
+          rotulo="Vendas"
+          icone={ShoppingBag}
+          valor={formatarNumero(p.atual.pedidos)}
+          detalhe={p.anterior.pedidos > 0 || p.atual.pedidos > 0 ? <Diferenca atual={p.atual.pedidos} anterior={p.anterior.pedidos} formatar={(v) => formatarNumero(v)} /> : "nenhuma venda ainda"}
+          explicacao={<Explicacao titulo="Vendas" texto={EXPLICACOES.vendas} />}
         />
         <CartaoKpi
-          rotulo="Peças vendidas"
-          tipo="realizado"
-          icone={Shirt}
-          valor={formatarNumero(p.atual.pecas)}
-          detalhe={p.atual.pecasPorPedido === null ? "—" : `${formatarNumero(p.atual.pecasPorPedido, 1)} por pedido`}
-          explicacao={<Explicacao titulo="Peças vendidas" texto={EXPLICACOES.pecas} />}
+          rotulo="Ticket médio"
+          icone={Receipt}
+          valor={formatarMoeda(p.atual.ticketMedio)}
+          detalhe={p.atual.ticketMedio !== null && p.anterior.ticketMedio ? <Variacao valor={p.atual.ticketMedio / p.anterior.ticketMedio - 1} /> : `${formatarNumero(p.atual.pecas)} peça(s) vendida(s)`}
+          explicacao={<Explicacao titulo="Ticket médio" texto={EXPLICACOES.ticketMedio} />}
         />
+        <div className="col-span-2 grid sm:col-span-1">
+          <CartaoKpi
+            rotulo="Quanto sobra das vendas"
+            icone={BadgePercent}
+            valor={formatarMoeda(p.atual.margemContribuicao)}
+            detalhe={p.atual.mcPercentual === null ? "sem vendas" : `${formatarPercentual(p.atual.mcPercentual, 1)} do faturamento, antes das despesas`}
+            destaque={p.atual.margemContribuicao < 0 ? "alerta" : "normal"}
+            explicacao={<Explicacao titulo="Margem de contribuição" texto={EXPLICACOES.margemContribuicao} />}
+          />
+        </div>
       </div>
+      <p className="mt-2 text-xs text-texto-suave">
+        Os números vêm das vendas registradas. <strong className="font-semibold">Estimado</strong> usa também o cadastro de despesas e custos; <strong className="font-semibold">projetado</strong> é o ritmo de hoje levado até o fim do mês.
+      </p>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Cartao className="lg:col-span-2">
@@ -136,7 +226,7 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
                 Meta de faturamento <Explicacao titulo="Meta do mês" texto={EXPLICACOES.meta} />
               </div>
               {g.metaCentavos === null ? (
-                <p className="mt-2 text-sm text-texto-suave">Nenhuma meta definida para este mês.</p>
+                <p className="mt-2 text-sm text-texto-suave">Nenhuma meta definida para este mês. Use “Definir meta” para acompanhar quanto falta.</p>
               ) : (
                 <>
                   <p className="numeros mt-1 font-serif text-2xl font-semibold text-marrom">
@@ -146,9 +236,19 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
                     <Progresso valor={g.progressoMeta ?? 0} marcador={p.mes === mesAtual ? g.projecaoCentavos / g.metaCentavos : null} rotulo="Progresso da meta" cor={(g.progressoMeta ?? 0) >= 1 ? "bg-status-dentro" : "bg-caramelo"} />
                   </div>
                   <ul className="mt-3 space-y-1 text-xs text-texto-suave">
-                    <li>Falta: <span className="numeros font-semibold text-texto">{formatarMoeda(g.faltaMetaCentavos)}</span></li>
-                    {p.mes === mesAtual && <li>Projeção para o fim do mês: <span className="numeros font-semibold text-texto">{formatarMoeda(g.projecaoCentavos)}</span> (traço no gráfico)</li>}
-                    {g.ritmoMetaDiaCentavos !== null && g.faltaMetaCentavos! > 0 && <li>Precisa vender por dia: <span className="numeros font-semibold text-texto">{formatarMoeda(g.ritmoMetaDiaCentavos)}</span></li>}
+                    <li>
+                      Falta: <span className="numeros font-semibold text-texto">{formatarMoeda(g.faltaMetaCentavos)}</span>
+                    </li>
+                    {p.mes === mesAtual && (
+                      <li>
+                        Projetado para o fim do mês, no ritmo de hoje: <span className="numeros font-semibold text-texto">{formatarMoeda(g.projecaoCentavos)}</span> (traço na barra)
+                      </li>
+                    )}
+                    {g.ritmoMetaDiaCentavos !== null && g.faltaMetaCentavos! > 0 && (
+                      <li>
+                        Precisa vender por dia: <span className="numeros font-semibold text-texto">{formatarMoeda(g.ritmoMetaDiaCentavos)}</span>
+                      </li>
+                    )}
                   </ul>
                 </>
               )}
@@ -168,7 +268,15 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
                     <Progresso valor={g.progressoPE ?? 0} rotulo="Progresso até o ponto de equilíbrio" cor={(g.progressoPE ?? 0) >= 1 ? "bg-status-dentro" : "bg-status-abaixo"} />
                   </div>
                   <ul className="mt-3 space-y-1 text-xs text-texto-suave">
-                    <li>{g.faltaPECentavos === 0 ? "Despesas do mês cobertas." : <>Falta para cobrir as despesas: <span className="numeros font-semibold text-texto">{formatarMoeda(g.faltaPECentavos)}</span></>}</li>
+                    <li>
+                      {g.faltaPECentavos === 0 ? (
+                        "Despesas do mês cobertas."
+                      ) : (
+                        <>
+                          Falta para cobrir as despesas: <span className="numeros font-semibold text-texto">{formatarMoeda(g.faltaPECentavos)}</span>
+                        </>
+                      )}
+                    </li>
                     <li>
                       Margem usada: {formatarPercentual(p.mcUsada, 1)} ({p.fonteMC === "mes" ? "realizada no mês" : "média dos 3 meses anteriores"}) · despesas {formatarMoeda(p.dre.despesas.total)}
                     </li>
@@ -180,37 +288,64 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
         </Cartao>
 
         <Cartao>
-          <CabecalhoCartao titulo="Alertas" descricao={totalAlertas === 0 ? "Nada pedindo atenção agora." : "Clique para resolver."} />
-          <ul className="space-y-0.5 p-2">
-            {a.variantesSemEstoque > 0 && <Alerta href="/estoque" icone={PackageX} tom="erro" quantidade={a.variantesSemEstoque} texto="Tamanhos/cores sem estoque" />}
-            {a.variantesRepor > 0 && <Alerta href="/estoque" icone={ShoppingBag} tom="alerta" quantidade={a.variantesRepor} texto="Tamanhos/cores para repor" />}
-            {a.reajustesPendentes > 0 && <Alerta href="/reajustes" icone={TrendingUp} tom="alerta" quantidade={a.reajustesPendentes} texto="Relatórios de reajuste para revisar" />}
-            {a.prejuizo > 0 && <Alerta href="/produtos?status=prejuizo" icone={AlertTriangle} tom="erro" quantidade={a.prejuizo} texto="Produtos com preço em prejuízo" />}
-            {a.abaixoMargem > 0 && <Alerta href="/produtos?status=abaixo_margem" icone={AlertTriangle} tom="alerta" quantidade={a.abaixoMargem} texto="Produtos abaixo da margem desejada" />}
-            {a.semPreco > 0 && <Alerta href="/produtos?status=dados_insuficientes" icone={AlertTriangle} tom="neutro" quantidade={a.semPreco} texto="Produtos sem custo ou preço" />}
-            {a.tarefasAtrasadas.length > 0 && <Alerta href="/tarefas" icone={CalendarClock} tom="alerta" quantidade={a.tarefasAtrasadas.length} texto="Tarefas atrasadas" />}
-            {a.aniversariantes.length > 0 && (
-              <Alerta
-                href="/clientes"
-                icone={Cake}
-                tom="neutro"
-                quantidade={a.aniversariantes.length}
-                texto={
-                  <>
-                    Aniversários em 7 dias
-                    <span className="block truncate text-xs text-texto-suave">{a.aniversariantes.map((x) => `${x.nome.split(" ")[0]} (${x.emDias === 0 ? "hoje" : formatarData(x.dia).slice(0, 5)})`).join(", ")}</span>
-                  </>
-                }
-              />
-            )}
-          </ul>
+          <CabecalhoCartao titulo="Alertas" descricao={totalAlertas === 0 ? "Nada pedindo atenção agora." : "Toque para resolver."} />
+          {totalAlertas === 0 ? (
+            <p className="flex items-center gap-2 px-5 py-4 text-sm text-texto-suave">
+              <CheckCircle2 size={18} className="text-status-dentro" aria-hidden /> Tudo em ordem.
+            </p>
+          ) : (
+            <ul className="space-y-0.5 p-2">
+              {contasAtrasadas.quantidade > 0 && (
+                <Alerta
+                  href="/despesas"
+                  icone={Receipt}
+                  tom="erro"
+                  quantidade={contasAtrasadas.quantidade}
+                  texto={
+                    <>
+                      Contas atrasadas <span className="block text-xs text-texto-suave">{formatarMoeda(contasAtrasadas.centavos)} para pagar</span>
+                    </>
+                  }
+                />
+              )}
+              {contasVencendo.quantidade > 0 && (
+                <Alerta
+                  href="/despesas"
+                  icone={Receipt}
+                  tom="alerta"
+                  quantidade={contasVencendo.quantidade}
+                  texto={
+                    <>
+                      Contas vencendo em até 3 dias <span className="block text-xs text-texto-suave">{formatarMoeda(contasVencendo.centavos)}</span>
+                    </>
+                  }
+                />
+              )}
+              {a.variantesSemEstoque > 0 && <Alerta href="/estoque" icone={PackageX} tom="erro" quantidade={a.variantesSemEstoque} texto="Tamanhos/cores sem estoque" />}
+              {a.variantesRepor > 0 && <Alerta href="/estoque" icone={ShoppingBag} tom="alerta" quantidade={a.variantesRepor} texto="Tamanhos/cores para repor" />}
+              {a.reajustesPendentes > 0 && <Alerta href="/reajustes" icone={TrendingUp} tom="alerta" quantidade={a.reajustesPendentes} texto="Reajustes de preço para revisar" />}
+              {a.prejuizo > 0 && <Alerta href="/produtos?status=prejuizo" icone={AlertTriangle} tom="erro" quantidade={a.prejuizo} texto="Peças com preço no prejuízo" />}
+              {a.abaixoMargem > 0 && <Alerta href="/produtos?status=abaixo_margem" icone={AlertTriangle} tom="alerta" quantidade={a.abaixoMargem} texto="Peças abaixo da margem desejada" />}
+              {a.semPreco > 0 && <Alerta href="/produtos?status=dados_insuficientes" icone={AlertTriangle} tom="neutro" quantidade={a.semPreco} texto="Peças sem custo ou preço" />}
+              {a.tarefasAtrasadas.length > 0 && <Alerta href="/tarefas" icone={CalendarClock} tom="alerta" quantidade={a.tarefasAtrasadas.length} texto="Tarefas atrasadas" />}
+            </ul>
+          )}
         </Cartao>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Cartao className="lg:col-span-2">
-          <CabecalhoCartao titulo="Vendas por dia" descricao={semVendas ? "Nenhuma venda concluída neste mês." : "Faturamento de cada dia (barra) e resultado estimado (traço)."} />
-          {!semVendas && (
+          <CabecalhoCartao titulo="Vendas por dia" descricao={semVendas ? undefined : "Faturamento de cada dia (barra) e resultado estimado (traço)."} />
+          {semVendas ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <p className="text-sm text-texto-suave">{ehMesAtual ? "Nenhuma venda neste mês ainda." : "Nenhuma venda registrada neste mês."}</p>
+              {ehMesAtual && (
+                <Link href="/pdv" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-marrom px-4 text-sm font-semibold text-creme hover:opacity-90">
+                  <ShoppingBag size={16} aria-hidden /> Registrar venda
+                </Link>
+              )}
+            </div>
+          ) : (
             <Colunas
               legenda={["Faturamento", "Resultado da venda (após rateio)"]}
               formatar={formatarMoeda}
@@ -224,54 +359,183 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
             />
           )}
         </Cartao>
+
         <Cartao>
-          <CabecalhoCartao titulo="Últimos 6 meses" descricao="Faturamento (barra) e resultado do mês (traço). Meses sem vendas registradas ficam em branco." />
-          <Colunas
-            legenda={["Faturamento", "Resultado"]}
-            formatar={formatarMoeda}
-            colunas={p.meses.map((m) =>
-              m.pedidos === 0
-                ? { chave: m.mes, rotulo: nomeDoMes(m.mes, true), titulo: `${maiuscula(nomeDoMes(m.mes))}: nenhuma venda registrada`, valor: 0 }
-                : { chave: m.mes, rotulo: nomeDoMes(m.mes, true), titulo: `${maiuscula(nomeDoMes(m.mes))}: ${formatarMoeda(m.receita)}, resultado ${formatarMoeda(m.resultado)}`, valor: m.receita, secundario: m.resultado },
+          <CabecalhoCartao
+            titulo="Próximos dias"
+            descricao="Tarefas, contas e aniversários da semana"
+            acoes={
+              <Link href="/tarefas" className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-marrom underline-offset-4 hover:underline">
+                Agenda <ArrowRight size={13} aria-hidden />
+              </Link>
+            }
+          />
+          {agenda.length === 0 ? (
+            <div className="px-5 py-4 text-sm text-texto-suave">
+              Nada marcado para os próximos 7 dias.{" "}
+              <Link href="/tarefas" className="font-semibold text-marrom underline-offset-4 hover:underline">
+                Criar tarefa
+              </Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-linha">
+              {agenda.slice(0, 8).map((x) => {
+                const Icone = ICONE_AGENDA[x.tipo];
+                const cor = x.tom === "erro" ? "text-status-prejuizo" : x.tom === "alerta" ? "text-status-abaixo" : "text-texto-suave";
+                const ehHoje = x.dia === hoje;
+                return (
+                  <li key={x.id}>
+                    <Link href={x.href} className={`flex items-center gap-3 px-4 py-2.5 hover:bg-calculado ${ehHoje ? "bg-creme/50" : ""}`}>
+                      <Icone size={17} strokeWidth={1.7} className={`shrink-0 ${cor}`} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-texto">{x.titulo}</span>
+                        {x.detalhe && <span className="block truncate text-xs text-texto-suave">{x.detalhe}</span>}
+                      </span>
+                      <span className={`shrink-0 text-xs font-semibold ${x.dia < hoje ? "text-status-prejuizo" : ehHoje ? "text-marrom" : "text-texto-suave"}`}>{rotuloDia(x.dia, hoje)}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+              {agenda.length > 8 && (
+                <li className="px-4 py-2 text-xs text-texto-suave">
+                  e mais {agenda.length - 8} na{" "}
+                  <Link href="/tarefas" className="font-semibold text-marrom underline-offset-4 hover:underline">
+                    agenda
+                  </Link>
+                </li>
+              )}
+            </ul>
+          )}
+        </Cartao>
+      </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <Cartao>
+          <CabecalhoCartao titulo="Últimos 6 meses" descricao={seisMesesVazios ? undefined : "Faturamento (barra) e resultado do mês (traço)."} />
+          {seisMesesVazios ? (
+            <p className="px-5 py-4 text-sm text-texto-suave">A evolução aparece aqui depois das primeiras vendas.</p>
+          ) : (
+            <Colunas
+              legenda={["Faturamento", "Resultado"]}
+              formatar={formatarMoeda}
+              colunas={p.meses.map((m) =>
+                m.pedidos === 0
+                  ? {
+                      chave: m.mes,
+                      rotulo: nomeDoMes(m.mes, true),
+                      titulo: `${maiuscula(nomeDoMes(m.mes))}: nenhuma venda registrada`,
+                      valor: 0,
+                    }
+                  : {
+                      chave: m.mes,
+                      rotulo: nomeDoMes(m.mes, true),
+                      titulo: `${maiuscula(nomeDoMes(m.mes))}: ${formatarMoeda(m.receita)}, resultado ${formatarMoeda(m.resultado)}`,
+                      valor: m.receita,
+                      secundario: m.resultado,
+                    },
+              )}
+            />
+          )}
+        </Cartao>
+
+        <Cartao>
+          <CabecalhoCartao
+            titulo="Despesas do mês"
+            descricao={
+              <span className="flex items-center gap-1.5">
+                Por categoria, do cadastro <Selo tipo="estimado" />
+              </span>
+            }
+          />
+          {p.dre.despesas.porCategoria.length === 0 ? (
+            <div className="px-5 py-4 text-sm text-texto-suave">
+              Nenhuma despesa cadastrada.{" "}
+              <Link href="/despesas" className="font-semibold text-marrom underline-offset-4 hover:underline">
+                Cadastrar
+              </Link>
+            </div>
+          ) : (
+            <BarrasHorizontais
+              formatar={formatarMoeda}
+              cor="bg-status-abaixo"
+              itens={p.dre.despesas.porCategoria.map((x) => ({
+                chave: x.categoria,
+                rotulo: x.categoria,
+                valor: x.centavos,
+                href: "/despesas",
+              }))}
+            />
+          )}
+        </Cartao>
+
+        {semVendas ? (
+          <Cartao className="md:col-span-2 xl:col-span-1">
+            <CabecalhoCartao titulo="Vendas em detalhe" />
+            <p className="px-5 py-4 text-sm text-texto-suave">Com vendas no mês, aqui aparecem as formas de pagamento, os canais, as peças mais vendidas e as mais lucrativas.</p>
+          </Cartao>
+        ) : (
+          <>
+            <Cartao>
+              <CabecalhoCartao titulo="Por forma de pagamento" descricao="Faturamento do mês" />
+              <BarrasHorizontais
+                formatar={formatarMoeda}
+                itens={p.porForma.map((x) => ({
+                  chave: x.chave,
+                  rotulo: x.nome,
+                  valor: x.receita,
+                  detalhe: `${x.pedidos} pedido(s) · taxas ${formatarMoeda(x.taxas)}`,
+                }))}
+              />
+            </Cartao>
+            {p.porCanal.length > 1 && (
+              <Cartao>
+                <CabecalhoCartao titulo="Por canal de venda" descricao="Faturamento do mês" />
+                <BarrasHorizontais
+                  formatar={formatarMoeda}
+                  itens={p.porCanal.map((x) => ({
+                    chave: x.chave,
+                    rotulo: x.nome,
+                    valor: x.receita,
+                    detalhe: `${x.pedidos} pedido(s) · sobra ${formatarPercentual(x.mcPercentual, 1)}`,
+                  }))}
+                />
+              </Cartao>
             )}
-          />
-        </Cartao>
-      </div>
+            <Cartao>
+              <CabecalhoCartao titulo="Mais vendidas" descricao="Peças vendidas no mês" />
+              <BarrasHorizontais
+                formatar={(v) => `${formatarNumero(v)} pç`}
+                itens={p.maisVendidos.map((x) => ({
+                  chave: x.chave,
+                  rotulo: x.nome,
+                  valor: x.pecas,
+                  detalhe: `${formatarMoeda(x.receita)} faturados`,
+                }))}
+              />
+            </Cartao>
+            <Cartao>
+              <CabecalhoCartao titulo="Mais lucrativas" descricao="Resultado das vendas do mês, depois do rateio" />
+              <BarrasHorizontais
+                formatar={formatarMoeda}
+                cor="bg-status-dentro"
+                itens={[...p.maisLucrativos, ...p.menosLucrativos].map((x) => ({
+                  chave: x.chave,
+                  rotulo: x.nome,
+                  valor: x.resultado,
+                  detalhe: `margem ${formatarPercentual(x.resultadoPercentual, 1)} · ${x.pecas} pç`,
+                }))}
+              />
+            </Cartao>
+          </>
+        )}
 
-      <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <Cartao>
-          <CabecalhoCartao titulo="Por forma de pagamento" descricao="Faturamento do mês" />
-          <BarrasHorizontais formatar={formatarMoeda} itens={p.porForma.map((x) => ({ chave: x.chave, rotulo: x.nome, valor: x.receita, detalhe: `${x.pedidos} pedido(s) · taxas ${formatarMoeda(x.taxas)}` }))} />
-        </Cartao>
-        <Cartao>
-          <CabecalhoCartao titulo="Por canal de venda" descricao="Faturamento do mês" />
-          <BarrasHorizontais formatar={formatarMoeda} itens={p.porCanal.map((x) => ({ chave: x.chave, rotulo: x.nome, valor: x.receita, detalhe: `${x.pedidos} pedido(s) · margem ${formatarPercentual(x.mcPercentual, 1)}` }))} />
-        </Cartao>
-        <Cartao>
-          <CabecalhoCartao titulo="Despesas do mês" descricao={<span className="flex items-center gap-1.5">Por categoria, do cadastro <Selo tipo="estimado" /></span>} />
-          <BarrasHorizontais formatar={formatarMoeda} cor="bg-status-abaixo" vazio="Nenhuma despesa cadastrada." itens={p.dre.despesas.porCategoria.map((x) => ({ chave: x.categoria, rotulo: x.categoria, valor: x.centavos, href: "/despesas" }))} />
-        </Cartao>
-      </div>
-
-      <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <Cartao>
-          <CabecalhoCartao titulo="Mais vendidos" descricao="Peças vendidas no mês" />
-          <BarrasHorizontais formatar={(v) => `${formatarNumero(v)} pç`} itens={p.maisVendidos.map((x) => ({ chave: x.chave, rotulo: x.nome, valor: x.pecas, detalhe: `${formatarMoeda(x.receita)} faturados` }))} />
-        </Cartao>
-        <Cartao>
-          <CabecalhoCartao titulo="Mais lucrativos" descricao="Resultado das vendas do mês, depois do rateio" />
-          <BarrasHorizontais
-            formatar={formatarMoeda}
-            cor="bg-status-dentro"
-            itens={[...p.maisLucrativos, ...p.menosLucrativos].map((x) => ({ chave: x.chave, rotulo: x.nome, valor: x.resultado, detalhe: `margem ${formatarPercentual(x.resultadoPercentual, 1)} · ${x.pecas} pç` }))}
-          />
-        </Cartao>
         <Cartao>
           <CabecalhoCartao
             titulo="Peças paradas"
             descricao={
               <span className="flex items-center gap-1">
-                Com estoque e sem venda há 60 dias ou mais · {formatarMoeda(p.valorParadoCentavos)} em custo <Explicacao titulo="Giro e peças paradas" texto={EXPLICACOES.giro} />
+                Com estoque e sem venda há 60 dias ou mais
+                {p.valorParadoCentavos > 0 ? ` · ${formatarMoeda(p.valorParadoCentavos)} em custo` : ""} <Explicacao titulo="Giro e peças paradas" texto={EXPLICACOES.giro} />
               </span>
             }
           />
@@ -279,7 +543,13 @@ export function PainelDashboard({ painel: p, hoje, meta }: { painel: Painel; hoj
             formatar={formatarMoeda}
             cor="bg-status-abaixo"
             vazio="Nenhuma peça parada. Ótimo giro!"
-            itens={p.paradas.map((x) => ({ chave: x.id, rotulo: x.nome, valor: x.valorParadoCentavos, href: "/relatorios?aba=giro", detalhe: `${x.saldo} pç · ${x.diasParado} dias sem vender` }))}
+            itens={p.paradas.map((x) => ({
+              chave: x.id,
+              rotulo: x.nome,
+              valor: x.valorParadoCentavos,
+              href: "/relatorios?aba=giro",
+              detalhe: `${x.saldo} pç · ${x.diasParado} dias sem vender`,
+            }))}
           />
         </Cartao>
       </div>

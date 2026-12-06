@@ -57,3 +57,17 @@ export function ordenarContas<T extends ContaPagar>(contas: readonly T[], hoje: 
   const peso: Record<SituacaoConta, number> = { atrasada: 0, vence_hoje: 1, proxima: 2, a_vencer: 3, paga: 4 };
   return [...contas].sort((a, b) => peso[situacaoConta(a, hoje)] - peso[situacaoConta(b, hoje)] || a.vencimento.localeCompare(b.vencimento) || a.descricao.localeCompare(b.descricao, "pt-BR"));
 }
+
+/**
+ * Regime de caixa: quanto foi efetivamente pago em contas em cada mês, pelo dia do pagamento
+ * (não pelo vencimento nem pela competência). Chave "AAAA-MM".
+ */
+export function pagoPorMes(contas: readonly { valor_centavos: number; pago_em: string | null }[]): Record<string, number> {
+  const r: Record<string, number> = {};
+  for (const c of contas) {
+    if (!c.pago_em) continue;
+    const mes = c.pago_em.slice(0, 7);
+    r[mes] = (r[mes] ?? 0) + c.valor_centavos;
+  }
+  return r;
+}

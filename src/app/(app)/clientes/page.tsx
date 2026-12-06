@@ -9,7 +9,8 @@ import { PainelClientes, type ClienteDaLista } from "./painel";
 
 export const metadata: Metadata = { title: "Clientes" };
 
-export default async function PaginaClientes() {
+export default async function PaginaClientes({ searchParams }: { searchParams: Promise<{ nova?: string }> }) {
+  const abrirNova = (await searchParams).nova === "1";
   const { supabase } = await obterSessao();
   let lista: ClienteDaLista[];
   try {
@@ -30,7 +31,7 @@ export default async function PaginaClientes() {
   return (
     <>
       <CabecalhoPagina titulo="Clientes" descricao="Quem compra na loja, com total gasto, ticket médio e última compra." />
-      <PainelClientes clientes={lista} />
+      <PainelClientes clientes={lista} abrirNova={abrirNova} />
     </>
   );
 }

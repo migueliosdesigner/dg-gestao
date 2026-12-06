@@ -8,7 +8,7 @@ export interface TextoExplicacao {
 export const EXPLICACOES = {
   faturamento: {
     oQueE: "Quanto entrou de vendas concluídas no mês, já tirando os descontos.",
-    calculo: "Soma de quantidade × preço de cada peça vendida, menos descontos por peça e do pedido. Pedidos cancelados não contam.",
+    calculo: "Soma de quantidade × preço de cada peça vendida, menos descontos por peça e do pedido e menos as devoluções do mês. Pedidos cancelados não contam.",
     melhorar: "Vender mais peças por pedido (combinações, provador), trazer clientes de volta e evitar descontos que não são necessários.",
   },
   margemContribuicao: {
@@ -25,6 +25,10 @@ export const EXPLICACOES = {
     oQueE: "Quanto cada cliente gasta, em média, por compra.",
     calculo: "Faturamento do mês ÷ número de pedidos concluídos.",
     melhorar: "Sugerir uma segunda peça, montar looks completos e oferecer brinde a partir de um valor.",
+  },
+  vendas: {
+    oQueE: "Quantas vendas (pedidos) foram concluídas no mês.",
+    calculo: "Conta os pedidos concluídos. Cancelados não contam; trocas e devoluções mexem só nos valores, não no número de vendas.",
   },
   pecas: {
     oQueE: "Quantas peças saíram nas vendas do mês.",
