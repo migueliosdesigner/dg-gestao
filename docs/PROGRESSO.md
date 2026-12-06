@@ -164,5 +164,27 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 - Continua valendo aplicar as migrations 0008 a 0010 no Supabase: sem a 0010, os alertas de contas, a linha de caixa da DRE e os vencimentos na agenda simplesmente não aparecem.
 - Não testado com dados reais nem em aparelhos reais.
 
+## 2026-12-06 · P4: complementos de varejo e acabamento
+**Entregue**
+- **Relatórios por tamanho e por cor** (Relatórios › Vendas): o que mais vende em cada grade.
+- **Lista de compras** no Estoque: quanto repor de cada tamanho e cor para 15, 30 ou 60 dias, pelo ritmo de saída dos últimos 30 dias e nunca abaixo do mínimo, com custo estimado; copiar ou mandar no WhatsApp do fornecedor.
+- **Etiquetas** (`/estoque/etiquetas`, também pelo botão na ficha da peça): nome, tamanho e cor, preço e código de barras Code 128 do SKU (sem biblioteca externa), folha A4 com 3 por linha; na impressão só as etiquetas aparecem. A venda já achava a variante pelo SKU exato digitado pelo leitor.
+- **Divulgar peça** na ficha: no celular abre o menu de compartilhar com a foto; no computador, o WhatsApp com nome, preço, tamanhos e cores disponíveis.
+- **Promoção sem prejuízo** para peças paradas: no Giro de estoque e no Início aparece até quanto de desconto dá para dar sem passar do preço mínimo (arredondado para baixo).
+- Ajuda atualizada com essas funções. Rolagem lateral indevida no celular corrigida (grades de duas colunas que, no celular, alargavam a tela).
+
+**Avaliado e não feito agora**
+- Malinha (prova em casa com reserva de estoque) e crediário (vendas a prazo): precisam de tabelas novas, regra de reserva e cobrança; ficam para quando a loja confirmar que usa, para não criar telas sem uso.
+- Curva ABC, giro, histórico de custos e importação/exportação já existiam.
+- Testes de navegador automatizados (Playwright) com os fluxos reais exigem login e banco; a conferência foi feita no navegador com páginas temporárias de dados fictícios, e as regras críticas têm testes no Postgres embarcado.
+
+**Como foi verificado**
+- `npm test`: 357 testes (45 arquivos), incluindo lista de compras, Code 128 (tabela, verificador calculado à mão), texto de divulgação e promoção sem prejuízo. Lint, typecheck e `next build` sem erros.
+- No navegador, em 375 px e no computador: lista de compras (quantidades conferidas à mão: 8, 1 e 1 peça, R$ 955,00), etiquetas e Estoque sem rolagem lateral.
+
+**Pendente**
+- Imprimir etiquetas de verdade e testar com o leitor de código de barras da loja.
+- Aplicar as migrations 0008 a 0010 no Supabase.
+
 ## Próximo passo
 Aplicar as migrations 0002 a 0006 no Supabase, desligar o cadastro público, criar a conta da proprietária e conferir tudo com dados reais. Depois, 4.5 (importação do resto da planilha) e Fase 5 (publicação).

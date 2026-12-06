@@ -66,7 +66,7 @@ export function FormularioConfiguracoes({ configuracao: c, despesas, formaPadrao
     ctx.despesasFixasMensaisCentavos.gt(0) && Number(pecas) > 0 ? arredondarCentavos(ctx.despesasFixasMensaisCentavos.div(Number(pecas))) : null;
 
   return (
-    <form action={acao} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]" noValidate>
+    <form action={acao} className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]" noValidate>
       <div className="flex flex-col gap-5">
         <Cartao>
           <CabecalhoCartao titulo="Loja" descricao="Usado nos relatórios e exportações." />

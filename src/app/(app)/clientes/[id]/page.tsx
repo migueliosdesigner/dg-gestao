@@ -91,7 +91,7 @@ export default async function PaginaCliente({ params }: { params: Promise<{ id: 
         <CartaoKpi rotulo="Vale-troca" valor={formatarMoeda(saldoVale)} icone={Ticket} detalhe={vales.length ? `${vales.length} vale(s) com saldo` : "Sem vale"} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
           <Cartao>
             <CabecalhoCartao titulo="Compras" descricao="Toque numa compra para ver as peças, trocar ou devolver." />

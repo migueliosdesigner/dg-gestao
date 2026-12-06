@@ -8,11 +8,14 @@ import { aniversariantes, tarefasAtrasadas, type Aniversariante } from "./alerta
 import { montarDRE, type DespesaDRE, type DRE } from "./dre";
 import { analisarGiro, type LinhaGiro, type MovimentoGiro, type ProdutoGiroEntrada } from "./giro";
 import { progressoDoMes, type ProgressoMes } from "./metas";
+import { descontoSemPrejuizo } from "./promocao";
 import { deslocarMes, limitesDoMes, ultimosMeses } from "./periodo";
 import { agruparVendas, noPeriodo, resumirVendas, serieDiaria, type Grupo, type PedidoAnalise, type ResumoVendas } from "./vendas";
 
 export interface ProdutoPainel extends ProdutoGiroEntrada {
   status: StatusRentabilidade;
+  /** Preço com lucro zero: base da sugestão de promoção das peças paradas. */
+  precoMinimoCentavos?: number | null;
 }
 
 export interface EntradaPainel {
@@ -73,7 +76,7 @@ export interface Painel {
   maisVendidos: Grupo[];
   maisLucrativos: Grupo[];
   menosLucrativos: Grupo[];
-  paradas: LinhaGiro[];
+  paradas: (LinhaGiro & { promocao: ReturnType<typeof descontoSemPrejuizo> })[];
   valorParadoCentavos: number;
   alertas: {
     variantesRepor: number;
@@ -128,6 +131,7 @@ export function montarPainel(e: EntradaPainel): Painel {
     if (s === "sem_estoque") sem++;
   }
   const produtosAtivos = e.produtos.filter((p) => p.ativo);
+  const minimo = new Map(e.produtos.map((p) => [p.id, p.precoMinimoCentavos ?? null]));
 
   return {
     mes: e.mes,
@@ -149,7 +153,7 @@ export function montarPainel(e: EntradaPainel): Painel {
     maisVendidos: [...porProduto].sort((a, b) => b.pecas - a.pecas || b.receita - a.receita).slice(0, 5),
     maisLucrativos: [...porProduto].filter((g) => g.resultado > 0).sort((a, b) => b.resultado - a.resultado).slice(0, 5),
     menosLucrativos: [...porProduto].filter((g) => g.resultado < 0).sort((a, b) => a.resultado - b.resultado).slice(0, 5),
-    paradas: paradas.slice(0, 5),
+    paradas: paradas.slice(0, 5).map((g) => ({ ...g, promocao: descontoSemPrejuizo(g.precoCentavos, minimo.get(g.id) ?? null) })),
     valorParadoCentavos: paradas.reduce((t, g) => t + g.valorParadoCentavos, 0),
     alertas: {
       variantesRepor: repor,

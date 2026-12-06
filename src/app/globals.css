@@ -167,3 +167,24 @@ html {
     scroll-behavior: auto !important;
   }
 }
+
+/* Etiquetas: na impressão, só a folha de etiquetas aparece (em preto, sem fundo). */
+@media print {
+  @page {
+    margin: 8mm;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .area-impressao,
+  .area-impressao * {
+    visibility: visible;
+  }
+  .area-impressao {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    background: #fff;
+    color: #000;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, Boxes, CalendarPlus, ChevronDown, ClipboardCheck, LayoutGrid, List, PackagePlus, Plus, Search, Trash2, Wallet } from "lucide-react";
+import { ArrowDownToLine, Boxes, CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, LayoutGrid, List, MessageCircle, PackagePlus, Plus, Search, Tag, Trash2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState, useTransition } from "react";
@@ -20,7 +20,9 @@ import type { ResultadoAcao } from "@/lib/acoes";
 import type { DadosEstoque, MovimentoHistorico } from "@/lib/dados/estoque";
 import { compararTamanhos, type PecaEstoque, type VarianteEstoque } from "@/lib/estoque/painel";
 import type { SituacaoEstoque } from "@/lib/estoque/situacao";
+import { sugerirReposicao, textoReposicao } from "@/lib/estoque/reposicao";
 import { formatarDataHora, formatarMoeda, formatarNumero, reaisParaCentavos } from "@/lib/formatos";
+import { linkWhatsAppSemNumero } from "@/lib/whatsapp";
 import { ajustarEstoque, alterarMinimo, criarTarefaReposicao, registrarEntrada } from "./acoes";
 
 const ROTULO_TIPO: Record<MovimentoHistorico["tipo"], string> = { entrada: "Entrada", saida: "Saída", ajuste: "Ajuste", devolucao: "Devolução" };
@@ -221,6 +223,70 @@ function FormAjuste({ peca, variante, aoTerminar }: { peca: PecaEstoque; variant
 // ---------------------------------------------------------------
 // Grade cor × tamanho
 // ---------------------------------------------------------------
+const COBERTURAS = [15, 30, 60] as const;
+
+/** Lista de compras: o que repor, com quantidade sugerida pelo ritmo de saída dos últimos 30 dias. */
+function ListaReposicao({ pecas }: { pecas: PecaEstoque[] }) {
+  const notificar = useNotificar();
+  const [cobertura, setCobertura] = useState<(typeof COBERTURAS)[number]>(30);
+  const itens = sugerirReposicao(pecas, { diasHistorico: 30, coberturaDias: cobertura });
+  const total = itens.reduce((t, i) => t + i.sugerido, 0);
+  const custo = itens.reduce((t, i) => t + (i.custoCentavos ?? 0), 0);
+  const semCusto = itens.some((i) => i.custoCentavos === null);
+  const texto = textoReposicao(itens);
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      notificar({ tipo: "sucesso", texto: "Lista copiada." });
+    } catch {
+      notificar({ tipo: "erro", texto: "Não deu para copiar neste aparelho." });
+    }
+  };
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-texto-suave">Estoque para</span>
+        {COBERTURAS.map((c) => (
+          <button key={c} type="button" aria-pressed={cobertura === c} onClick={() => setCobertura(c)} className={`min-h-10 rounded-lg border px-3 text-xs font-semibold ${cobertura === c ? "border-marrom bg-marrom text-creme" : "border-linha text-texto-suave"}`}>
+            {c} dias
+          </button>
+        ))}
+      </div>
+      {itens.length === 0 ? (
+        <p className="rounded-xl bg-creme/60 p-4 text-texto-suave">Nada para repor: todos os tamanhos e cores têm estoque para {cobertura} dias e estão acima do mínimo.</p>
+      ) : (
+        <>
+          <ul className="max-h-[50vh] divide-y divide-linha overflow-y-auto rounded-xl border border-linha">
+            {itens.map((i) => (
+              <li key={i.varianteId} className="flex items-center gap-3 px-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{i.peca}</span>
+                  <span className="block text-xs text-texto-suave">
+                    {i.rotulo} · tem {i.saldo} · mínimo {i.minimo} · saíram {i.saidas} em 30 dias
+                  </span>
+                </span>
+                <span className="numeros shrink-0 font-serif text-lg font-semibold text-marrom">{i.sugerido} pç</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-texto-suave">
+            {formatarNumero(total)} peça(s){custo > 0 ? ` · cerca de ${formatarMoeda(custo)} no custo de compra` : ""}
+            {semCusto ? " (algumas peças sem custo cadastrado)" : ""}. É sugestão: ajuste com o fornecedor.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Botao variante="secundario" onClick={copiar}>
+              <Copy size={15} aria-hidden /> Copiar lista
+            </Botao>
+            <a href={linkWhatsAppSemNumero(texto)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-marrom px-4 text-sm font-semibold text-creme hover:opacity-90">
+              <MessageCircle size={16} aria-hidden /> Mandar no WhatsApp
+            </a>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ordenarTamanhos(ts: string[]) {
   return [...ts].sort(compararTamanhos);
 }
@@ -286,6 +352,7 @@ export function PainelEstoque({ pecas, resumo, categorias, historico, abrirEntra
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
   const [entrada, setEntrada] = useState<{ aberto: boolean; variante: string | null }>({ aberto: abrirEntrada && pecas.length > 0, variante: varianteInicial });
   const [ajuste, setAjuste] = useState<{ peca: PecaEstoque; variante: VarianteEstoque } | null>(null);
+  const [listaCompras, setListaCompras] = useState(false);
 
   const termo = busca.trim().toLowerCase();
   const filtradas = pecas.filter(
@@ -331,6 +398,12 @@ export function PainelEstoque({ pecas, resumo, categorias, historico, abrirEntra
         descricao="Saldo por cor e tamanho, entradas de mercadoria, contagem e alerta de mínimo."
         acoes={
           <>
+            <Botao variante="secundario" onClick={() => setListaCompras(true)} disabled={pecas.length === 0}>
+              <ClipboardList size={16} aria-hidden /> Lista de compras
+            </Botao>
+            <BotaoLink href="/estoque/etiquetas" variante="secundario">
+              <Tag size={16} aria-hidden /> Etiquetas
+            </BotaoLink>
             <BotaoLink href="/produtos/novo" variante="secundario">
               <PackagePlus size={16} aria-hidden /> Nova peça
             </BotaoLink>
@@ -351,7 +424,7 @@ export function PainelEstoque({ pecas, resumo, categorias, historico, abrirEntra
       {alertas > 0 && situacao === "" && (
         <div className="mb-4">
           <Aviso tipo="alerta" titulo={`${alertas} variante(s) no mínimo ou sem estoque`} acoes={<Botao variante="secundario" tamanho="sm" onClick={() => setSituacao("alerta")}>Ver só essas peças</Botao>}>
-            Use o ícone de calendário em cada peça para criar uma tarefa de reposição.
+            Veja a <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setListaCompras(true)}>lista de compras</button> com as quantidades sugeridas, ou use o ícone de calendário em cada peça para criar uma tarefa de reposição.
           </Aviso>
         </div>
       )}
@@ -589,6 +662,9 @@ export function PainelEstoque({ pecas, resumo, categorias, historico, abrirEntra
 
       <Dialogo aberto={entrada.aberto} aoFechar={() => setEntrada({ aberto: false, variante: null })} titulo="Registrar entrada" descricao="Mercadoria que chegou do fornecedor. Soma no saldo de cada cor e tamanho." largura="sm:max-w-3xl">
         <FormEntrada key={`${entrada.variante}-${entrada.aberto}`} pecas={pecas.filter((p) => p.ativo)} inicial={entrada.variante} aoTerminar={() => setEntrada({ aberto: false, variante: null })} />
+      </Dialogo>
+      <Dialogo aberto={listaCompras} aoFechar={() => setListaCompras(false)} titulo="Lista de compras" descricao="Quanto repor de cada tamanho e cor para o estoque durar, pelo ritmo de saída dos últimos 30 dias (nunca abaixo do mínimo)." largura="sm:max-w-xl">
+        {listaCompras && <ListaReposicao pecas={pecas} />}
       </Dialogo>
       <Dialogo aberto={ajuste !== null} aoFechar={() => setAjuste(null)} titulo="Contagem de estoque" descricao="Informe quanto tem de verdade na loja. O sistema lança a diferença como ajuste.">
         {ajuste && <FormAjuste key={ajuste.variante.variante_id} peca={ajuste.peca} variante={ajuste.variante} aoTerminar={() => setAjuste(null)} />}

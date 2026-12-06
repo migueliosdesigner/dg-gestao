@@ -548,7 +548,7 @@ export function PainelDashboard({
               rotulo: x.nome,
               valor: x.valorParadoCentavos,
               href: "/relatorios?aba=giro",
-              detalhe: `${x.saldo} pç · ${x.diasParado} dias sem vender`,
+              detalhe: `${x.saldo} pç · ${x.diasParado} dias sem vender${x.promocao ? ` · promoção até ${formatarPercentual(x.promocao.percentual, 0)} sem prejuízo` : ""}`,
             }))}
           />
         </Cartao>

@@ -1,15 +1,18 @@
-import { ArrowLeft, History } from "lucide-react";
+import { ArrowLeft, History, Tags } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { FalhaCarregamento } from "@/components/comum/falha-carregamento";
 import { CabecalhoCartao, Cartao } from "@/components/ui/cartao";
+import { CompartilharPeca } from "@/components/produtos/compartilhar-peca";
+import { BotaoLink } from "@/components/ui/botao";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { Tabela, Td, Th } from "@/components/ui/tabela";
 import { listarCategorias, listarFornecedores } from "@/lib/dados/consultas";
 import { carregarLoja } from "@/lib/dados/loja";
 import { carregarProduto } from "@/lib/dados/produtos";
 import { formatarDataHora, formatarMoeda } from "@/lib/formatos";
+import { textoCompartilharPeca } from "@/lib/produtos/compartilhar";
 import { obterSessao } from "@/lib/supabase/sessao";
 import { FormularioProduto } from "../formulario";
 import { BotaoExcluirProduto } from "./excluir";
@@ -55,7 +58,16 @@ export default async function PaginaProduto({ params }: { params: Promise<{ id: 
 
   return (
     <>
-      <CabecalhoPagina titulo={produto.nome} voltar={voltar} descricao={`SKU ${produto.sku}`} acoes={<BotaoExcluirProduto id={produto.id} nome={produto.nome} />} />
+      <CabecalhoPagina titulo={produto.nome} voltar={voltar} descricao={`SKU ${produto.sku}`} acoes={
+          <>
+            <CompartilharPeca nome={produto.nome} fotoUrl={completo.foto} texto={textoCompartilharPeca({ nome: produto.nome, precoCentavos: produto.preco_praticado_centavos === null ? null : Number(produto.preco_praticado_centavos), variantes: variantes.map((v) => ({ tamanho: v.tamanho, cor: v.cor, saldo: Number(v.saldo), ativo: v.ativo })) })} />
+            <BotaoLink href={`/estoque/etiquetas?peca=${produto.id}`} variante="secundario">
+              <Tags size={16} aria-hidden /> Etiquetas
+            </BotaoLink>
+            <BotaoExcluirProduto id={produto.id} nome={produto.nome} />
+          </>
+        }
+      />
       <FormularioProduto
         key={`${produto.id}-${produto.atualizado_em}`}
         uid={uid}

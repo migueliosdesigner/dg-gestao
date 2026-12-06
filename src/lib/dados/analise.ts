@@ -27,6 +27,8 @@ export interface ProdutoAnalise extends ProdutoParaPrecificar {
   status: StatusRentabilidade;
   lucroEstimadoCentavos: number | null;
   margemLucro: number | null;
+  /** Preço com lucro zero (sem margem), para sugerir promoção sem prejuízo. */
+  precoMinimoCentavos: number | null;
 }
 
 export interface VarianteAnalise {
@@ -221,6 +223,7 @@ export async function carregarAnalise(supabase: ClienteSupabase, opcoes: { desde
       status: r.status,
       lucroEstimadoCentavos: r.centavos.lucroEstimado,
       margemLucro: r.razoes.margemLucro,
+      precoMinimoCentavos: r.centavos.precoMinimo,
     };
   });
 

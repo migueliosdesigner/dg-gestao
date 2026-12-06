@@ -9,6 +9,7 @@ import { curvaABC, resumoABC, type ClasseABC } from "@/lib/relatorios/abc";
 import { pctCsv, reaisCsv } from "@/lib/relatorios/csv";
 import { montarDRE, type DRE } from "@/lib/relatorios/dre";
 import { EXPLICACOES } from "@/lib/relatorios/explicacoes";
+import { descontoSemPrejuizo } from "@/lib/relatorios/promocao";
 import { analisarGiro, DIAS_PARADA_PADRAO, type LinhaGiro } from "@/lib/relatorios/giro";
 import { mesDoDia, nomeDoMes, ultimosMeses } from "@/lib/relatorios/periodo";
 import { PERIODOS_RELATORIO, type PeriodoRelatorio } from "@/lib/relatorios/periodos";
@@ -20,6 +21,8 @@ export const AGRUPAMENTOS = [
   { valor: "mes", rotulo: "Por mês" },
   { valor: "produto", rotulo: "Por produto" },
   { valor: "categoria", rotulo: "Por categoria" },
+  { valor: "tamanho", rotulo: "Por tamanho" },
+  { valor: "cor", rotulo: "Por cor" },
   { valor: "cliente", rotulo: "Por cliente" },
   { valor: "forma", rotulo: "Por forma de pagamento" },
   { valor: "canal", rotulo: "Por canal" },
@@ -51,6 +54,7 @@ function Chips({ itens }: { itens: { rotulo: string; href: string; ativo: boolea
 
 function chaveDoAgrupamento(por: Agrupamento, dados: DadosAnalise): (p: PedidoAnalise, i: ItemAnalise) => { chave: string; nome: string } {
   const categoria = new Map(dados.produtos.map((p) => [p.id, p.categoria]));
+  const variante = new Map(dados.variantes.map((v) => [v.id, v]));
   switch (por) {
     case "dia":
       return (p) => ({ chave: diaDaVenda(p), nome: formatarData(diaDaVenda(p)) });
@@ -62,6 +66,16 @@ function chaveDoAgrupamento(por: Agrupamento, dados: DadosAnalise): (p: PedidoAn
       return (_p, i) => {
         const c = (i.produto_id && categoria.get(i.produto_id)) || null;
         return { chave: c ?? "-", nome: c ?? "Sem categoria" };
+      };
+    case "tamanho":
+      return (_p, i) => {
+        const t = variante.get(i.variante_id)?.tamanho?.trim().toUpperCase() || null;
+        return { chave: t ?? "-", nome: t ?? "Sem tamanho" };
+      };
+    case "cor":
+      return (_p, i) => {
+        const c = variante.get(i.variante_id)?.cor?.trim() || null;
+        return { chave: c?.toLowerCase() ?? "-", nome: c ? c.charAt(0).toUpperCase() + c.slice(1) : "Sem cor" };
       };
     case "cliente":
       return (p) => ({ chave: p.cliente_id ?? "-", nome: p.cliente_id ? (dados.nomes.clientes[p.cliente_id] ?? "Cliente removida") : "Sem cliente" });
@@ -78,7 +92,7 @@ export function AbaVendas({ dados, de, ate, por, links, periodo }: { dados: Dado
   let grupos = agruparVendas(pedidos, chaveDoAgrupamento(por, dados));
   if (por === "dia" || por === "mes") grupos = grupos.sort((a, b) => b.chave.localeCompare(a.chave));
   // Pedidos e peças por grupo de item (produto/categoria) contam o pedido em cada grupo: a soma pode passar do total.
-  const porItem = por === "produto" || por === "categoria";
+  const porItem = por === "produto" || por === "categoria" || por === "tamanho" || por === "cor";
   const colunas: ColunaRelatorio<Grupo>[] = [
     { titulo: AGRUPAMENTOS.find((a) => a.valor === por)!.rotulo.replace("Por ", "").replace(/^./, (c) => c.toUpperCase()), tela: (g) => g.nome, csv: (g) => g.nome, classe: "max-w-64 truncate font-medium" },
     { titulo: "Pedidos", direita: true, tela: (g) => formatarNumero(g.pedidos), csv: (g) => g.pedidos, total: porItem ? undefined : { tela: formatarNumero(r.pedidos), csv: r.pedidos } },
@@ -238,7 +252,7 @@ function ResumoDRE({ d, anterior, pago, ehMesAtual }: { d: DRE; anterior: DRE | 
   return (
     <Cartao className="mb-4">
       <CabecalhoCartao titulo={`Resumo de ${nomeDoMes(d.mes)}`} descricao={ehMesAtual ? "Mês em andamento: vendas até hoje, despesas do mês inteiro." : undefined} />
-      <div className="grid gap-4 px-5 py-4 lg:grid-cols-[1fr_18rem]">
+      <div className="grid grid-cols-1 gap-4 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <ol className="space-y-2.5">
           {passos.map((x) => {
             const conteudo = (
@@ -381,6 +395,8 @@ export function AbaGiro({ dados, de, hoje, dias }: { dados: DadosAnalise; de: st
   const vendidasTotal = linhas.reduce((t, l) => t + l.vendidas, 0);
   const estoqueTotal = linhas.reduce((t, l) => t + l.saldo, 0);
   const semCusto = linhas.filter((l) => l.saldo > 0 && l.custoCentavos === null).length;
+  const produto = new Map(dados.produtos.map((p) => [p.id, p]));
+  const promocao = (l: LinhaGiro) => (l.parada ? descontoSemPrejuizo(produto.get(l.id)?.precoCentavos ?? null, produto.get(l.id)?.precoMinimoCentavos ?? null) : null);
   const colunas: ColunaRelatorio<LinhaGiro>[] = [
     { titulo: "Produto", tela: (l) => l.nome, csv: (l) => l.nome, classe: "max-w-56 truncate font-medium" },
     { titulo: "SKU", tela: (l) => <span className="text-texto-suave">{l.sku}</span>, csv: (l) => l.sku },
@@ -391,6 +407,16 @@ export function AbaGiro({ dados, de, hoje, dias }: { dados: DadosAnalise; de: st
     { titulo: "Cobertura", tituloCsv: "Cobertura (dias)", direita: true, tela: (l) => (l.coberturaDias === null ? (l.saldo > 0 ? "sem venda" : "—") : `${formatarNumero(l.coberturaDias)} dias`), csv: (l) => (l.coberturaDias === null ? null : Math.round(l.coberturaDias)) },
     { titulo: "Sem vender há", tituloCsv: "Dias sem vender", direita: true, tela: (l) => (l.diasParado === null ? "—" : `${formatarNumero(l.diasParado)} dias`), csv: (l) => l.diasParado },
     { titulo: "Estoque a custo", tituloCsv: "Estoque a custo (R$)", direita: true, tela: (l) => (l.custoCentavos === null ? "sem custo" : formatarMoeda(l.custoCentavos * l.saldo)), csv: (l) => (l.custoCentavos === null ? null : reaisCsv(l.custoCentavos * l.saldo)), total: { tela: formatarMoeda(valorEstoque), csv: reaisCsv(valorEstoque) } },
+    {
+      titulo: "Promoção sem prejuízo",
+      tituloCsv: "Desconto máximo sem prejuízo (%)",
+      direita: true,
+      tela: (l) => {
+        const d = promocao(l);
+        return d ? <span title={`Preço mínimo: lucro zero`}>até {formatarPercentual(d.percentual, 0)} · {formatarMoeda(d.precoCentavos)}</span> : <span className="text-texto-suave">—</span>;
+      },
+      csv: (l) => pctCsv(promocao(l)?.percentual ?? null),
+    },
     { titulo: "Situação", tela: (l) => (l.parada ? <Etiqueta tom="alerta">Parada</Etiqueta> : l.saldo === 0 ? <Etiqueta tom="erro">Sem estoque</Etiqueta> : <Etiqueta tom="ok">Girando</Etiqueta>), csv: (l) => (l.parada ? "Parada" : l.saldo === 0 ? "Sem estoque" : "Girando") },
   ];
   return (

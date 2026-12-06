@@ -125,6 +125,11 @@ Por item, gravado no momento da venda: `preco_unitario`, `desconto`, `custo_unit
 - Por forma: entrou (pagamentos das vendas concluídas do dia) − saiu (reembolsos de devoluções do dia) = líquido. Vale-troca aparece separado e não soma no recebido.
 - Dinheiro esperado na gaveta = `troco inicial + dinheiro recebido − dinheiro devolvido − retiradas`. Diferença = `contado − esperado`. "Dinheiro" = forma cujo nome contém "dinheiro".
 
+## Lista de compras, promoção e etiquetas (P4)
+- **Reposição** (`src/lib/estoque/reposicao.ts`): ritmo = saídas dos últimos 30 dias ÷ 30; alvo = máx(estoque mínimo, ⌈ritmo × dias de estoque desejados⌉) (15, 30 ou 60); sugerido = alvo − máx(saldo, 0), só quando > 0. Só peças e variantes ativas. Custo estimado = custo de compra × sugerido.
+- **Promoção sem prejuízo** (`src/lib/relatorios/promocao.ts`), para peças paradas: pontos = ⌊(P − preço mínimo) × 100 ÷ P⌋ (para baixo, nunca passa do mínimo); preço promocional = ⌈P × (100 − pontos) ÷ 100⌉. Menos de 1 ponto de folga: sem sugestão.
+- **Etiquetas**: Code 128 B do SKU (`src/lib/etiquetas/code128.ts`); verificador = (104 + Σ valor_i × i) mod 103, valor = código ASCII − 32.
+
 ## Estoque (igual à aba Estoque da planilha)
 - Saldo da variante = soma dos movimentos (entradas e devoluções positivas, vendas negativas, ajustes com sinal).
 - Situação: saldo ≤ 0 → **Sem estoque**; saldo ≤ mínimo → **Repor**; senão **Normal**. A peça mostra a pior situação entre suas cores e tamanhos.

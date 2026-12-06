@@ -122,7 +122,7 @@ export default async function PaginaPedido({ params }: { params: Promise<{ id: s
           </Aviso>
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Cartao>
           <CabecalhoCartao titulo="Peças" descricao="Preço, desconto e custo gravados no momento da venda." />
           <Tabela>
