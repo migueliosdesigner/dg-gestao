@@ -87,5 +87,25 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 - Migrations 0002 a 0006 **não aplicadas** no Supabase real: dashboard, relatórios, metas e planilha **não foram testados com o banco real**.
 - 4.5 (importar Estoque inicial, Mov. Estoque, Vendas antigas, Fornecedores e Clientes da planilha) não foi feito: precisa de uma função no banco e de teste com a planilha real da loja.
 
+## 2026-12-06 · P0: auditoria, integridade e bugs críticos
+**Auditoria (sem mudanças necessárias)**
+- Motor financeiro: preço sugerido = CD ÷ (1 − DV − RF − M) com denominador validado; MC = receita − impostos − taxas − CMV, sem descontar o rateio (rateio só no preço e no resultado estimado); ticket médio só com pedidos concluídos; CMV pelo custo gravado na venda; compra de estoque não entra como despesa (só como CMV quando vende). Bate com `FORMULAS.md`.
+- Banco: RLS em todas as tabelas e no Storage (pasta da dona), `estoque_saldos` com `security_invoker`, venda trava a variante (`for update`) antes de conferir o saldo, então duas vendas da última peça ao mesmo tempo não passam juntas. Anônimo sem acesso.
+
+**Corrigido**
+- DRE e resultado do mês: despesa recorrente cadastrada hoje entrava também nos meses anteriores. Agora só conta a partir do mês em que começou.
+- Migration 0008 (só acrescenta, não altera nada existente): `registrar_venda_unica` (a mesma venda enviada duas vezes por clique duplo ou rede lenta grava um pedido só) e `salvar_produto_com_estoque` (a peça já nasce com a quantidade de cada tamanho, ao custo da peça, na mesma transação).
+- Nova venda: peça sem estoque mostra "sem estoque" e explica que falta dar entrada, com atalho que abre a entrada já na peça. Causa do "estoque 0": o cadastro não pedia quantidade.
+- Cadastro de peça: campo Quantidade em cada tamanho/cor novo.
+- Produtos: quando os filtros escondem tudo, a tela diz o motivo (desativada, busca, categoria…) e tem "Mostrar todas". A causa exata do "0 de 1" do print não foi reproduzida sem acesso aos dados reais; o PDV mostra a peça, então ela está ativa, e o mais provável é um filtro de situação do preço vindo de um link de alerta ou um texto de busca restaurado pelo navegador (agora desligado com `autoComplete="off"`).
+- Se a 0008 ainda não estiver aplicada, a venda e o cadastro caem na função antiga e avisam.
+
+**Como foi verificado**
+- `npm test`: 286 testes (31 arquivos), incluindo 4 novos no Postgres embarcado (mesma chave = um pedido e uma baixa; chave nova sem saldo não deixa pedido; cadastro com quantidades e custo; quantidade negativa desfaz tudo) e 1 da DRE.
+- `npm run lint`, `npm run typecheck` e `next build` sem erros.
+
+**Pendente**
+- Aplicar a 0008 no Supabase (SQL Editor).
+
 ## Próximo passo
 Aplicar as migrations 0002 a 0006 no Supabase, desligar o cadastro público, criar a conta da proprietária e conferir tudo com dados reais. Depois, 4.5 (importação do resto da planilha) e Fase 5 (publicação).

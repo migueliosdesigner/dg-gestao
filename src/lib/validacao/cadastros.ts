@@ -116,6 +116,8 @@ export const esquemaVariante = z.object({
   cor: zTextoOpcional(40),
   estoque_minimo: zInteiro().transform((v) => v ?? 0),
   ativo: zBooleano.default(true),
+  /** Peças que entram no estoque ao salvar (só variantes novas). */
+  quantidade_inicial: zInteiro().transform((v) => v ?? 0),
 });
 
 export const esquemaProduto = z

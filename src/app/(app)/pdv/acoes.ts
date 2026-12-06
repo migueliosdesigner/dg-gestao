@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { traduzirErroBanco, type ResultadoAcao } from "@/lib/acoes";
+import { funcaoAusente, traduzirErroBanco, type ResultadoAcao } from "@/lib/acoes";
 import { ERRO_SESSAO, sessaoDaAcao } from "@/lib/supabase/sessao";
 import { esquemaVenda } from "@/lib/validacao/operacao";
 
@@ -15,7 +15,7 @@ export async function confirmarVenda(dados: unknown): Promise<ResultadoAcao<{ id
   const sessao = await sessaoDaAcao();
   if (!sessao) return ERRO_SESSAO;
   const d = v.data;
-  const { data: id, error } = await sessao.supabase.rpc("registrar_venda", {
+  const args = {
     p_itens: d.itens,
     p_forma_pagamento_id: d.forma_pagamento_id,
     p_canal_id: d.canal_id ?? undefined,
@@ -23,7 +23,11 @@ export async function confirmarVenda(dados: unknown): Promise<ResultadoAcao<{ id
     p_desconto_pedido_centavos: d.desconto_pedido_centavos,
     p_permitir_estoque_negativo: d.permitir_estoque_negativo,
     p_observacoes: d.observacoes ?? undefined,
-  });
+  };
+  // Com chave, o banco grava uma vez só mesmo se o envio se repetir (migration 0008).
+  let r = d.chave ? await sessao.supabase.rpc("registrar_venda_unica", { p_chave: d.chave, ...args }) : null;
+  if (!r || funcaoAusente(r.error)) r = await sessao.supabase.rpc("registrar_venda", args);
+  const { data: id, error } = r;
   if (error || !id) return { ok: false, erro: traduzirErroBanco(error) };
   const { data: pedido } = await sessao.supabase.from("pedidos").select("numero").eq("id", id).maybeSingle();
   revalidar();

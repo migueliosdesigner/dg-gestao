@@ -6,7 +6,7 @@
  * = Receita de vendas
  * − Impostos · − Taxas (pagamento, canal, comissão, taxa fixa) · − CMV (custo gravado na venda)
  * = Margem de contribuição
- * − Despesas fixas do mês (cadastro: mensal; anual ÷ 12; trimestral ÷ 3; semanal × 52 ÷ 12)
+ * − Despesas fixas do mês, a partir do mês de início de cada uma (cadastro: mensal; anual ÷ 12; trimestral ÷ 3; semanal × 52 ÷ 12)
  * − Outras despesas do mês (cadastro: variáveis recorrentes convertidas para mês + despesas únicas com data no mês)
  * = Resultado do mês
  *
@@ -39,6 +39,8 @@ export interface DespesasDoMes {
 function valorNoMes(d: DespesaDRE, mes: string): Decimal | null {
   if (!d.ativa) return null;
   if (d.periodicidade === "unica") return d.dataReferencia.slice(0, 7) === mes ? dec(d.valorCentavos) : null;
+  // Recorrente só conta a partir do mês em que começou: meses anteriores não ganham despesa que ainda não existia.
+  if (mes < d.dataReferencia.slice(0, 7)) return null;
   return converterParaMensal(d.valorCentavos, d.periodicidade);
 }
 

@@ -166,6 +166,27 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
   const todosMarcados = visiveis.length > 0 && visiveis.every((l) => selecionados.has(l.id));
   const filtrosAtivos = [status, categoria, fornecedor].filter(Boolean).length + (situacao !== "ativos" ? 1 : 0);
 
+  const limparFiltros = () => {
+    setBusca("");
+    setStatus("");
+    setCategoria("");
+    setFornecedor("");
+    setSituacao("todos");
+  };
+  // Quando nada aparece, diz o que está escondendo as peças (antes só dizia "nenhum produto").
+  const motivosOcultos = useMemo(() => {
+    if (visiveis.length > 0) return [];
+    const m: string[] = [];
+    const inativos = linhas.filter((l) => !l.ativo).length;
+    if (situacao === "ativos" && inativos > 0) m.push(`${inativos} ${inativos === 1 ? "está desativado" : "estão desativados"}`);
+    if (situacao === "inativos" && inativos < linhas.length) m.push("o filtro mostra só desativados");
+    if (termo) m.push(`a busca "${busca.trim()}"`);
+    if (status) m.push("o filtro de situação do preço");
+    if (categoria) m.push("o filtro de categoria");
+    if (fornecedor) m.push("o filtro de fornecedor");
+    return m;
+  }, [visiveis.length, linhas, situacao, termo, busca, status, categoria, fornecedor]);
+
   const ordenar = (coluna: Coluna) => setOrdem((o) => ({ coluna, asc: o.coluna === coluna ? !o.asc : coluna === "nome" }));
   const marcar = (id: string) =>
     setSelecionados((s) => {
@@ -260,7 +281,7 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
         <div className="flex flex-wrap items-center gap-2 border-b border-linha p-3">
           <div className="relative min-w-52 flex-1">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave" aria-hidden />
-            <input className={`${CLASSE_ENTRADA} pl-9`} placeholder="Buscar por peça, SKU ou coleção…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar produto" />
+            <input className={`${CLASSE_ENTRADA} pl-9`} placeholder="Buscar por peça, SKU ou coleção…" autoComplete="off" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar produto" />
           </div>
           <div className="hidden flex-wrap gap-2 xl:flex">{filtros}</div>
           <Botao variante="secundario" className="xl:hidden" onClick={() => setFiltrosMovel(true)}>
@@ -289,7 +310,15 @@ export function TabelaProdutos({ produtos, entradas, formas, categorias, fornece
         )}
 
         {visiveis.length === 0 ? (
-          <p className="p-8 text-center text-sm text-texto-suave">Nenhum produto com esses filtros.</p>
+          <div className="flex flex-col items-center gap-3 p-8 text-center text-sm text-texto-suave">
+            <p>
+              {produtos.length === 1 ? "Sua peça está escondida" : `Suas ${produtos.length} peças estão escondidas`} pelos filtros
+              {motivosOcultos.length > 0 && `: ${motivosOcultos.join(", ")}`}.
+            </p>
+            <Botao variante="secundario" onClick={limparFiltros}>
+              <X size={14} aria-hidden /> Mostrar todas
+            </Botao>
+          </div>
         ) : (
           <>
             {/* Computador */}

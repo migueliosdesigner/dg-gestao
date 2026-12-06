@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { traduzirErroBanco, type ResultadoAcao } from "@/lib/acoes";
+import { funcaoAusente, traduzirErroBanco, type ResultadoAcao } from "@/lib/acoes";
 import { ERRO_SESSAO, sessaoDaAcao } from "@/lib/supabase/sessao";
 import { errosPorCampo } from "@/lib/validacao/campos";
 import { esquemaPrecoRapido, esquemaProduto, type EntradaProduto } from "@/lib/validacao/cadastros";
@@ -32,10 +32,17 @@ export async function salvarProduto(entrada: EntradaProduto): Promise<ResultadoA
   if (!sessao) return ERRO_SESSAO;
   const { variantes, ...produto } = v.data;
   const anterior = produto.id ? (await sessao.supabase.from("produtos").select("imagem_url").eq("id", produto.id).maybeSingle()).data : null;
-  const { data, error } = await sessao.supabase.rpc("salvar_produto", {
-    p_produto: produto,
-    p_variantes: variantes,
-  });
+  // Variante existente nunca recebe quantidade por aqui (soma de estoque é em Estoque → Entrada).
+  const comQuantidade = variantes.map((v) => ({ ...v, quantidade_inicial: v.id ? 0 : v.quantidade_inicial }));
+  const temEstoque = comQuantidade.some((v) => v.quantidade_inicial > 0);
+  let r = await sessao.supabase.rpc("salvar_produto_com_estoque", { p_produto: produto, p_variantes: comQuantidade });
+  let semEstoque = false;
+  if (funcaoAusente(r.error)) {
+    // Banco sem a migration 0008: salva a peça e avisa que a quantidade precisa de entrada manual.
+    r = await sessao.supabase.rpc("salvar_produto", { p_produto: produto, p_variantes: variantes });
+    semEstoque = temEstoque && !r.error;
+  }
+  const { data, error } = r;
   if (error || !data) return { ok: false, erro: traduzirErroBanco(error) };
   // Foto trocada ou removida: apaga o arquivo antigo do Storage (falha aqui não desfaz o cadastro)
   const fotoAntiga = anterior?.imagem_url;
@@ -44,7 +51,16 @@ export async function salvarProduto(entrada: EntradaProduto): Promise<ResultadoA
   }
   revalidatePath("/produtos");
   revalidatePath(`/produtos/${data}`);
-  return { ok: true, mensagem: produto.id ? "Produto salvo." : "Produto cadastrado.", dados: { id: data } };
+  revalidatePath("/estoque");
+  revalidatePath("/pdv");
+  const mensagem = semEstoque
+    ? "Peça salva, mas as quantidades não entraram: o banco precisa da atualização 0008. Dê entrada em Estoque."
+    : produto.id
+      ? "Produto salvo."
+      : temEstoque
+        ? "Peça cadastrada com o estoque."
+        : "Produto cadastrado.";
+  return { ok: true, mensagem, dados: { id: data } };
 }
 
 export async function alternarProdutos(ids: string[], ativo: boolean): Promise<ResultadoAcao> {

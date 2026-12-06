@@ -1,6 +1,7 @@
 "use client";
 
-import { Minus, Plus, Search, ShoppingBag, Trash2, UserPlus, X } from "lucide-react";
+import { Minus, PackagePlus, Plus, Search, ShoppingBag, Trash2, UserPlus, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { FormCliente } from "@/app/(app)/clientes/painel";
@@ -107,11 +108,21 @@ function Catalogo({ pecas, noCarrinho, aoAdicionar }: { pecas: PecaEstoque[]; no
                         }`}
                       >
                         {v.rotulo}
-                        <span className={`numeros rounded-full px-1.5 text-[0.65rem] ${qtd ? "bg-creme/20" : disponivel <= 0 ? "bg-status-prejuizo/10 text-status-prejuizo" : "bg-creme"}`}>{disponivel}</span>
+                        <span className={`numeros rounded-full px-1.5 text-[0.65rem] ${qtd ? "bg-creme/20" : disponivel <= 0 ? "bg-status-prejuizo/10 text-status-prejuizo" : "bg-creme"}`}>
+                          {disponivel <= 0 && !qtd ? "sem estoque" : disponivel}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+                {p.variantes.every((v) => v.saldo <= 0) && (
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-texto-suave">
+                    Nenhuma unidade registrada no estoque. A peça foi cadastrada, mas falta dar entrada das quantidades.
+                    <Link href={`/estoque?entrada=1&peca=${p.id}`} className="inline-flex items-center gap-1 font-semibold text-marrom underline">
+                      <PackagePlus size={13} aria-hidden /> Dar entrada
+                    </Link>
+                  </p>
+                )}
               </div>
             </li>
           ))}
@@ -142,6 +153,8 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
   const [permitirNegativo, setPermitirNegativo] = useState(false);
   const [carrinhoAberto, setCarrinhoAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Uma chave por venda: se o envio repetir (clique duplo, rede lenta), o banco não grava duas vezes.
+  const [chave, setChave] = useState(() => crypto.randomUUID());
 
   const forma = formas.find((f) => f.id === formaId) ?? null;
   const canal = canais.find((c) => c.id === canalId) ?? null;
@@ -214,6 +227,7 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
     if (resumo.semEstoque.length > 0 && !permitirNegativo) return setErro("Há peças sem saldo suficiente. Confira ou marque “vender mesmo assim”.");
     iniciar(async () => {
       const r = await confirmarVenda({
+        chave,
         forma_pagamento_id: formaId,
         canal_id: canalId || null,
         cliente_id: clienteId || null,
@@ -229,6 +243,7 @@ export function PainelPdv({ entradas, imposto, formas, canais, formaPadrao, cana
       }
       notificar({ tipo: "sucesso", texto: r.mensagem ?? "Venda registrada.", link: r.dados ? { href: `/pdv/pedidos/${r.dados.id}`, rotulo: "Ver pedido" } : undefined });
       limpar();
+      setChave(crypto.randomUUID());
       setCarrinhoAberto(false);
       router.refresh();
     });

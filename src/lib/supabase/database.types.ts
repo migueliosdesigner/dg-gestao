@@ -588,6 +588,7 @@ export type Database = {
           rf_snapshot: number
           observacoes: string | null
           criado_em: string
+          chave_idempotencia: string | null
         }
         Insert: {
           id?: string
@@ -607,6 +608,7 @@ export type Database = {
           rf_snapshot?: number
           observacoes?: string | null
           criado_em?: string
+          chave_idempotencia?: string | null
         }
         Update: {
           id?: string
@@ -626,6 +628,7 @@ export type Database = {
           rf_snapshot?: number
           observacoes?: string | null
           criado_em?: string
+          chave_idempotencia?: string | null
         }
         Relationships: [
           {
@@ -903,10 +906,31 @@ export type Database = {
         }
         Returns: string
       }
+      registrar_venda_unica: {
+        Args: {
+          p_chave: string
+          p_itens: Json
+          p_forma_pagamento_id: string
+          p_canal_id?: string
+          p_cliente_id?: string
+          p_desconto_pedido_centavos?: number
+          p_permitir_estoque_negativo?: boolean
+          p_observacoes?: string
+        }
+        Returns: string
+      }
       salvar_produto: {
         Args: {
           p_produto: Json
           p_variantes: Json
+        }
+        Returns: string
+      }
+      salvar_produto_com_estoque: {
+        Args: {
+          p_produto: Json
+          p_variantes: Json
+          p_documento?: string
         }
         Returns: string
       }

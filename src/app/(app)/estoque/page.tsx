@@ -7,7 +7,8 @@ import { PainelEstoque } from "./painel";
 
 export const metadata: Metadata = { title: "Estoque" };
 
-export default async function PaginaEstoque() {
+export default async function PaginaEstoque({ searchParams }: { searchParams: Promise<{ entrada?: string; peca?: string }> }) {
+  const sp = await searchParams;
   const { supabase } = await obterSessao();
   let dados: DadosEstoque;
   try {
@@ -20,5 +21,6 @@ export default async function PaginaEstoque() {
       </>
     );
   }
-  return <PainelEstoque {...dados} />;
+  const varianteInicial = sp.peca ? (dados.pecas.find((p) => p.id === sp.peca)?.variantes[0]?.variante_id ?? null) : null;
+  return <PainelEstoque {...dados} abrirEntrada={sp.entrada === "1"} varianteInicial={varianteInicial} />;
 }

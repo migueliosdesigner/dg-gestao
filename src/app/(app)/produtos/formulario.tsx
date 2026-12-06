@@ -28,6 +28,8 @@ interface VarianteForm {
   estoque_minimo: string;
   ativo: boolean;
   saldo: number;
+  /** Só em variantes novas: quantas peças já entram no estoque ao salvar. */
+  quantidade: string;
 }
 
 interface Props {
@@ -81,8 +83,8 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
   const [tamanhos, setTamanhos] = useState(TAMANHOS_PADRAO);
   const [variantes, setVariantes] = useState<VarianteForm[]>(
     varsIniciais.length > 0
-      ? varsIniciais.map((v) => ({ chave: v.id, id: v.id, sku: v.sku, tamanho: v.tamanho ?? "", cor: v.cor ?? "", estoque_minimo: String(v.estoque_minimo), ativo: v.ativo, saldo: v.saldo }))
-      : [{ chave: novaChave(), id: null, sku: "", tamanho: "", cor: "", estoque_minimo: "0", ativo: true, saldo: 0 }],
+      ? varsIniciais.map((v) => ({ chave: v.id, id: v.id, sku: v.sku, tamanho: v.tamanho ?? "", cor: v.cor ?? "", estoque_minimo: String(v.estoque_minimo), ativo: v.ativo, saldo: v.saldo, quantidade: "" }))
+      : [{ chave: novaChave(), id: null, sku: "", tamanho: "", cor: "", estoque_minimo: "0", ativo: true, saldo: 0, quantidade: "" }],
   );
 
   // Preço ao vivo, com o mesmo motor do servidor
@@ -122,7 +124,7 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
     const mantidas = variantes.filter((v) => !vazias.includes(v));
     const novas = lista
       .filter((t) => !existentes.has(t))
-      .map((t) => ({ chave: novaChave(), id: null, sku: `${base}-${t}`, tamanho: t, cor: "", estoque_minimo: "0", ativo: true, saldo: 0 }));
+      .map((t) => ({ chave: novaChave(), id: null, sku: `${base}-${t}`, tamanho: t, cor: "", estoque_minimo: "0", ativo: true, saldo: 0, quantidade: "" }));
     setVariantes([...mantidas, ...novas].length > 0 ? [...mantidas, ...novas] : variantes);
   };
 
@@ -165,7 +167,7 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
         preco_praticado_centavos: preco,
         ativo,
         observacoes,
-        variantes: variantes.map((v) => ({ id: v.id, sku: v.sku, tamanho: v.tamanho, cor: v.cor, estoque_minimo: v.estoque_minimo, ativo: v.ativo })),
+        variantes: variantes.map((v) => ({ id: v.id, sku: v.sku, tamanho: v.tamanho, cor: v.cor, estoque_minimo: v.estoque_minimo, ativo: v.ativo, quantidade_inicial: v.id ? "" : v.quantidade })),
       });
       if (!res.ok) {
         setErros(res.campos ?? {});
@@ -295,13 +297,19 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
           {erros.variantes && <p className="px-5 pt-3 text-sm text-erro">{erros.variantes}</p>}
           <ul className="divide-y divide-linha">
             {variantes.map((v, i) => (
-              <li key={v.chave} className={`grid grid-cols-2 gap-2 px-5 py-3 sm:grid-cols-[1.4fr_0.8fr_1fr_0.7fr_auto_auto] sm:items-end ${v.ativo ? "" : "opacity-60"}`}>
+              <li key={v.chave} className={`grid grid-cols-2 gap-2 px-5 py-3 sm:grid-cols-[1.3fr_0.7fr_0.9fr_0.7fr_0.7fr_auto_auto] sm:items-end ${v.ativo ? "" : "opacity-60"}`}>
                 <Campo rotulo="SKU" value={v.sku} onChange={(e) => mudarVariante(v.chave, "sku", e.target.value.toUpperCase())} erro={erros[`variantes.${i}.sku`]} classeEnvoltorio="col-span-2 sm:col-span-1" />
                 <Campo rotulo="Tamanho" value={v.tamanho} onChange={(e) => mudarVariante(v.chave, "tamanho", e.target.value)} erro={erros[`variantes.${i}.tamanho`]} />
                 <Campo rotulo="Cor" value={v.cor} onChange={(e) => mudarVariante(v.chave, "cor", e.target.value)} erro={erros[`variantes.${i}.cor`]} />
+                {v.id ? (
+                  <div className="flex h-10 items-end pb-2 text-xs text-texto-suave sm:items-center sm:pb-0" title="Para somar peças, use Estoque → Entrada">
+                    Em estoque: <strong className="ml-1 text-texto">{v.saldo}</strong>
+                  </div>
+                ) : (
+                  <Campo rotulo="Quantidade" value={v.quantidade} inputMode="numeric" placeholder="0" onChange={(e) => mudarVariante(v.chave, "quantidade", e.target.value)} erro={erros[`variantes.${i}.quantidade_inicial`]} />
+                )}
                 <Campo rotulo="Est. mínimo" value={v.estoque_minimo} inputMode="numeric" onChange={(e) => mudarVariante(v.chave, "estoque_minimo", e.target.value)} erro={erros[`variantes.${i}.estoque_minimo`]} />
                 <div className="flex h-10 items-center gap-3 text-xs text-texto-suave">
-                  {v.id && <span title="Saldo atual em estoque">Saldo {v.saldo}</span>}
                   <label className="flex items-center gap-1.5">
                     <input type="checkbox" checked={v.ativo} onChange={(e) => mudarVariante(v.chave, "ativo", e.target.checked)} className="size-4 accent-marrom" />
                     Ativa
@@ -317,7 +325,7 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
             <Botao
               variante="fantasma"
               tamanho="sm"
-              onClick={() => setVariantes((vs) => [...vs, { chave: novaChave(), id: null, sku: sku ? `${sku}-` : "", tamanho: "", cor: "", estoque_minimo: "0", ativo: true, saldo: 0 }])}
+              onClick={() => setVariantes((vs) => [...vs, { chave: novaChave(), id: null, sku: sku ? `${sku}-` : "", tamanho: "", cor: "", estoque_minimo: "0", ativo: true, saldo: 0, quantidade: "" }])}
             >
               <Plus size={14} aria-hidden /> Adicionar variante
             </Botao>

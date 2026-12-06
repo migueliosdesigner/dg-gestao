@@ -11,6 +11,11 @@ interface ErroBanco {
   details?: string | null;
 }
 
+/** A função do banco não existe (migration nova ainda não aplicada): dá para cair na versão anterior. */
+export function funcaoAusente(erro: ErroBanco | null | undefined): boolean {
+  return erro?.code === "PGRST202" || erro?.code === "42883";
+}
+
 /** Traduz erros do Postgres/PostgREST para mensagens que a proprietária entende. */
 export function traduzirErroBanco(erro: ErroBanco | null | undefined): string {
   if (!erro) return "Não foi possível salvar. Tente de novo.";
@@ -24,6 +29,7 @@ export function traduzirErroBanco(erro: ErroBanco | null | undefined): string {
       return "Algum valor está fora do permitido (por exemplo, percentual de 100% ou mais, ou valor negativo).";
     case "42501":
       return "Sem permissão. Entre de novo no sistema.";
+    case "PGRST202":
     case "PGRST205":
     case "42P01":
     case "42883":

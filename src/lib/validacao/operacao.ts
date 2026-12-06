@@ -108,6 +108,8 @@ export const esquemaAjuste = z.object({
 
 export const esquemaVenda = z
   .object({
+    /** Gerada no navegador para cada venda: repetir o envio não grava duas vezes. */
+    chave: z.uuid().optional(),
     forma_pagamento_id: z.uuid("Escolha a forma de pagamento."),
     canal_id: z.uuid().nullable().default(null),
     cliente_id: z.uuid().nullable().default(null),

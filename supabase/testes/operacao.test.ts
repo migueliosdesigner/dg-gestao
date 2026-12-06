@@ -145,3 +145,51 @@ describe("ajustar_estoque", () => {
     });
   });
 });
+
+describe("P0: venda idempotente e cadastro com estoque", () => {
+  it("a mesma chave grava um pedido só e baixa o estoque uma vez", async () => {
+    await como(async () => {
+      await q("select public.ajustar_estoque($1, 5)", [vM]);
+      const antes = await saldo(vM);
+      const chave = "aaaaaaaa-0000-4000-8000-000000000001";
+      const sql = "select public.registrar_venda_unica($1, $2, $3) as id";
+      const itens = JSON.stringify([{ variante_id: vM, quantidade: 1, preco_unitario_centavos: 29900 }]);
+      const [a] = await q<{ id: string }>(sql, [chave, itens, forma]);
+      const [b] = await q<{ id: string }>(sql, [chave, itens, forma]);
+      expect(b!.id).toBe(a!.id);
+      expect(await saldo(vM)).toBe(antes - 1);
+      expect(await q("select 1 from pedidos where chave_idempotencia = $1", [chave])).toHaveLength(1);
+    });
+  });
+
+  it("chave nova com estoque insuficiente falha sem deixar pedido", async () => {
+    await como(async () => {
+      const chave = "aaaaaaaa-0000-4000-8000-000000000002";
+      const itens = JSON.stringify([{ variante_id: vM, quantidade: 999, preco_unitario_centavos: 29900 }]);
+      await expect(q("select public.registrar_venda_unica($1, $2, $3)", [chave, itens, forma])).rejects.toThrow(/estoque insuficiente/);
+      expect(await q("select 1 from pedidos where chave_idempotencia = $1", [chave])).toHaveLength(0);
+    });
+  });
+
+  it("cadastra a peça já com a quantidade de cada tamanho, ao custo da peça", async () => {
+    await como(async () => {
+      const [r] = await q<{ id: string }>("select public.salvar_produto_com_estoque($1, $2) as id", [
+        JSON.stringify({ sku: "BLU", nome: "Blusa", custo_aquisicao_centavos: 4000, frete_rateado_centavos: 300, preco_praticado_centavos: 12900 }),
+        JSON.stringify([{ sku: "BLU-P", tamanho: "P", quantidade_inicial: 3 }, { sku: "BLU-M", tamanho: "M", quantidade_inicial: 0 }, { sku: "blu-g", tamanho: "G", quantidade_inicial: "2" }]),
+      ]);
+      const linhas = await q<{ sku: string; saldo: number }>("select sku, saldo from estoque_saldos where produto_id = $1 order by sku", [r!.id]);
+      expect(linhas).toEqual([{ sku: "BLU-M", saldo: 0 }, { sku: "BLU-P", saldo: 3 }, { sku: "blu-g", saldo: 2 }]);
+      const custos = await q<{ c: number }>("select distinct custo_unitario_centavos::int as c from movimentacoes_estoque m join produto_variantes v on v.id = m.variante_id where v.produto_id = $1", [r!.id]);
+      expect(custos).toEqual([{ c: 4300 }]);
+    });
+  });
+
+  it("quantidade negativa desfaz o cadastro inteiro", async () => {
+    await como(async () => {
+      await expect(
+        q("select public.salvar_produto_com_estoque($1, $2)", [JSON.stringify({ sku: "NEG", nome: "Neg", preco_praticado_centavos: 1000 }), JSON.stringify([{ sku: "NEG-P", quantidade_inicial: -1 }])]),
+      ).rejects.toThrow(/negativa/);
+      expect(await q("select 1 from produtos where sku = 'NEG'")).toHaveLength(0);
+    });
+  });
+});

@@ -276,7 +276,7 @@ function GradePeca({ peca, aoAjustar }: { peca: PecaEstoque; aoAjustar: (v: Vari
 // ---------------------------------------------------------------
 // Painel
 // ---------------------------------------------------------------
-export function PainelEstoque({ pecas, resumo, categorias, historico }: DadosEstoque) {
+export function PainelEstoque({ pecas, resumo, categorias, historico, abrirEntrada = false, varianteInicial = null }: DadosEstoque & { abrirEntrada?: boolean; varianteInicial?: string | null }) {
   const { executar, pendente } = useExecutar();
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
@@ -284,7 +284,7 @@ export function PainelEstoque({ pecas, resumo, categorias, historico }: DadosEst
   const [ativos, setAtivos] = useState(true);
   const [vista, setVista] = useState<"tabela" | "grade">("tabela");
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
-  const [entrada, setEntrada] = useState<{ aberto: boolean; variante: string | null }>({ aberto: false, variante: null });
+  const [entrada, setEntrada] = useState<{ aberto: boolean; variante: string | null }>({ aberto: abrirEntrada && pecas.length > 0, variante: varianteInicial });
   const [ajuste, setAjuste] = useState<{ peca: PecaEstoque; variante: VarianteEstoque } | null>(null);
 
   const termo = busca.trim().toLowerCase();

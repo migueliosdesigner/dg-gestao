@@ -125,6 +125,13 @@ describe("DRE do mês", () => {
     expect(despesasDoMes(despesas, "2026-11").outras).toBe(25200);
   });
 
+  it("despesa recorrente não entra em meses antes de começar", () => {
+    const nova: DespesaDRE = { descricao: "Internet", valorCentavos: 10000, periodicidade: "mensal", tipo: "fixa", ativa: true, dataReferencia: "2026-12-06", categoria: null };
+    expect(despesasDoMes([nova], "2026-11").total).toBe(0);
+    expect(despesasDoMes([nova], "2026-12").fixas).toBe(10000);
+    expect(despesasDoMes([nova], "2027-01").fixas).toBe(10000);
+  });
+
   it("resultado = margem de contribuição − despesas do mês", () => {
     const d = montarDRE(pedidos, despesas, "2026-12");
     expect(d.vendas.receita).toBe(32600);
