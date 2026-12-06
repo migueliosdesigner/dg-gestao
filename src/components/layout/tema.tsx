@@ -10,7 +10,7 @@ const CHAVE = "dg-tema";
  * Preferência salva no navegador; sem preferência, segue o sistema.
  */
 export function TemaScript() {
-  const codigo = `(function(){try{var t=localStorage.getItem("${CHAVE}");var e=t?t==="escuro":window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("escuro",e);}catch(_){}})();`;
+  const codigo = `(function(){try{var t=localStorage.getItem("${CHAVE}");var e=t?t==="escuro":window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("escuro",e);if(localStorage.getItem("dg-menu")==="recolhido")document.documentElement.dataset.menu="recolhido";}catch(_){}})();`;
   return <script dangerouslySetInnerHTML={{ __html: codigo }} />;
 }
 

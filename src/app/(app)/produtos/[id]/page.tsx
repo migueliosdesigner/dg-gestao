@@ -51,7 +51,7 @@ export default async function PaginaProduto({ params }: { params: Promise<{ id: 
   }
   const { loja, completo, categorias, fornecedores } = dados;
   if (!completo) notFound();
-  const { produto, variantes, foto, historico } = completo;
+  const { produto, variantes, historico } = completo;
 
   return (
     <>
@@ -61,7 +61,7 @@ export default async function PaginaProduto({ params }: { params: Promise<{ id: 
         uid={uid}
         produto={produto}
         variantes={variantes}
-        foto={foto}
+        fotos={completo.fotos}
         entradas={loja.entradas}
         categorias={categorias.map((c) => ({ id: c.id, nome: c.nome }))}
         fornecedores={fornecedores.filter((f) => f.ativo || f.id === produto.fornecedor_id).map((f) => ({ id: f.id, nome: f.nome_fantasia || f.nome }))}

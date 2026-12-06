@@ -22,7 +22,7 @@ export default async function LayoutProtegido({ children }: LayoutProps<"/">) {
     <ProvedorNotificacoes>
     <div className="min-h-screen">
       <Sidebar email={email} />
-      <main className="px-4 pb-16 pt-6 sm:px-6 lg:ml-60 lg:px-10 lg:pt-10">
+      <main className="px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 transition-[margin] duration-200 sm:px-6 lg:ml-[var(--largura-menu)] lg:px-10 lg:pb-16 lg:pt-10">
         <div className="mx-auto max-w-7xl">{children}</div>
       </main>
     </div>

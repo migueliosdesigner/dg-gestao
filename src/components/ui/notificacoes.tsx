@@ -32,7 +32,7 @@ export function ProvedorNotificacoes({ children }: { children: ReactNode }) {
   return (
     <Contexto.Provider value={notificar}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:items-end">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-4 lg:inset-x-auto lg:bottom-4 lg:right-6 lg:top-auto lg:items-end">
         {lista.map((n) => (
           <div
             key={n.id}

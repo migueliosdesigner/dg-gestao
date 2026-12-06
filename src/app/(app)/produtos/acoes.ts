@@ -30,8 +30,10 @@ export async function salvarProduto(entrada: EntradaProduto): Promise<ResultadoA
   if (!v.success) return { ok: false, erro: "Confira os campos destacados.", campos: errosPorCampo(v.error) };
   const sessao = await sessaoDaAcao();
   if (!sessao) return ERRO_SESSAO;
-  const { variantes, ...produto } = v.data;
-  const anterior = produto.id ? (await sessao.supabase.from("produtos").select("imagem_url").eq("id", produto.id).maybeSingle()).data : null;
+  const { variantes, fotos, ...dadosProduto } = v.data;
+  // A foto principal é sempre a primeira da lista, quando a lista vem junto
+  const produto = fotos ? { ...dadosProduto, imagem_url: fotos[0] ?? null } : dadosProduto;
+  const anterior = produto.id ? (await sessao.supabase.from("produtos").select("*").eq("id", produto.id).maybeSingle()).data : null;
   // Variante existente nunca recebe quantidade por aqui (soma de estoque é em Estoque → Entrada).
   const comQuantidade = variantes.map((v) => ({ ...v, quantidade_inicial: v.id ? 0 : v.quantidade_inicial }));
   const temEstoque = comQuantidade.some((v) => v.quantidade_inicial > 0);
@@ -44,16 +46,26 @@ export async function salvarProduto(entrada: EntradaProduto): Promise<ResultadoA
   }
   const { data, error } = r;
   if (error || !data) return { ok: false, erro: traduzirErroBanco(error) };
-  // Foto trocada ou removida: apaga o arquivo antigo do Storage (falha aqui não desfaz o cadastro)
-  const fotoAntiga = anterior?.imagem_url;
-  if (fotoAntiga && fotoAntiga !== produto.imagem_url && !/^https?:\/\//.test(fotoAntiga)) {
-    await sessao.supabase.storage.from("produtos").remove([fotoAntiga]);
+  // Lista de fotos (migration 0009). Sem a coluna, fica só a principal.
+  let avisoFotos = false;
+  if (fotos) {
+    const { error: erroFotos } = await sessao.supabase.from("produtos").update({ fotos }).eq("id", data);
+    avisoFotos = !!erroFotos && fotos.length > 1;
   }
+  // Fotos trocadas ou removidas: apaga os arquivos antigos do Storage (falha aqui não desfaz o cadastro)
+  const fotosAnteriores = (anterior as { fotos?: string[] } | null)?.fotos ?? [];
+  const ficam = new Set([produto.imagem_url, ...(fotos ?? fotosAnteriores)].filter(Boolean));
+  const antigas = [...new Set([anterior?.imagem_url, ...fotosAnteriores])].filter(
+    (c): c is string => !!c && !ficam.has(c) && !/^https?:\/\//.test(c),
+  );
+  if (antigas.length) await sessao.supabase.storage.from("produtos").remove(antigas);
   revalidatePath("/produtos");
   revalidatePath(`/produtos/${data}`);
   revalidatePath("/estoque");
   revalidatePath("/pdv");
-  const mensagem = semEstoque
+  const mensagem = avisoFotos
+    ? "Peça salva só com a foto principal: o banco precisa da atualização 0009 para guardar várias fotos."
+    : semEstoque
     ? "Peça salva, mas as quantidades não entraram: o banco precisa da atualização 0008. Dê entrada em Estoque."
     : produto.id
       ? "Produto salvo."
@@ -77,12 +89,11 @@ export async function alternarProdutos(ids: string[], ativo: boolean): Promise<R
 export async function excluirProduto(id: string): Promise<ResultadoAcao> {
   const sessao = await sessaoDaAcao();
   if (!sessao) return ERRO_SESSAO;
-  const { data: prod } = await sessao.supabase.from("produtos").select("imagem_url").eq("id", id).maybeSingle();
+  const { data: prod } = await sessao.supabase.from("produtos").select("*").eq("id", id).maybeSingle();
   const { error } = await sessao.supabase.from("produtos").delete().eq("id", id);
   if (error) return { ok: false, erro: traduzirErroBanco(error) };
-  if (prod?.imagem_url && !/^https?:\/\//.test(prod.imagem_url)) {
-    await sessao.supabase.storage.from("produtos").remove([prod.imagem_url]);
-  }
+  const arquivos = [...new Set([prod?.imagem_url, ...((prod as { fotos?: string[] } | null)?.fotos ?? [])])].filter((c): c is string => !!c && !/^https?:\/\//.test(c));
+  if (arquivos.length) await sessao.supabase.storage.from("produtos").remove(arquivos);
   revalidatePath("/produtos");
   return { ok: true, mensagem: "Produto excluído." };
 }

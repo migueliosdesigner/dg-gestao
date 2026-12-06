@@ -16,7 +16,7 @@ import { numerosProduto, resumirProdutos } from "@/lib/produtos/linhas";
 import { obterSessao } from "@/lib/supabase/sessao";
 import { TabelaProdutos } from "./tabela";
 
-export const metadata: Metadata = { title: "Produtos e precificação" };
+export const metadata: Metadata = { title: "Peças e preços" };
 
 const STATUS_FILTRO = ["prejuizo", "abaixo_margem", "dentro_margem", "acima_margem", "dados_insuficientes", "problemas"] as const;
 
@@ -43,7 +43,7 @@ export default async function PaginaProdutos({ searchParams }: { searchParams: P
   } catch (e) {
     return (
       <>
-        <CabecalhoPagina titulo="Produtos e precificação" />
+        <CabecalhoPagina titulo="Peças e preços" />
         <FalhaCarregamento erro={e} />
       </>
     );
@@ -58,8 +58,8 @@ export default async function PaginaProdutos({ searchParams }: { searchParams: P
   return (
     <>
       <CabecalhoPagina
-        titulo="Produtos e precificação"
-        descricao="Formação de preço com rateio das despesas fixas, impostos e taxas, markup e simulação por peça."
+        titulo="Peças e preços"
+        descricao="Quanto cada peça custa, quanto cobrar e quanto sobra."
         acoes={
           <>
             <BotaoLink variante="secundario" href="/configuracoes/importar">
@@ -69,7 +69,7 @@ export default async function PaginaProdutos({ searchParams }: { searchParams: P
               <Scale size={15} aria-hidden /> Reajustar em lote
             </BotaoLink>
             <BotaoLink href="/produtos/novo">
-              <Plus size={16} aria-hidden /> Novo produto
+              <Plus size={16} aria-hidden /> Nova peça
             </BotaoLink>
           </>
         }
@@ -92,17 +92,17 @@ export default async function PaginaProdutos({ searchParams }: { searchParams: P
       )}
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <CartaoKpi rotulo="Markup médio praticado" valor={formatarMultiplicador(resumo.markupMedio)} icone={Gauge} tipo="estimado" detalhe="Preço ÷ custos diretos, produtos ativos" />
-        <CartaoKpi rotulo="Margem líquida média" valor={formatarPercentual(resumo.margemMedia, 1)} icone={Percent} tipo="estimado" detalhe={`Meta padrão: ${formatarPercentual(ctx.configuracao.margemPadrao, 0)}`} />
+        <CartaoKpi rotulo="Multiplicador médio (markup)" valor={formatarMultiplicador(resumo.markupMedio)} icone={Gauge} tipo="estimado" detalhe="Preço ÷ custo da peça" />
+        <CartaoKpi rotulo="Sobra média por peça" valor={formatarPercentual(resumo.margemMedia, 1)} icone={Percent} tipo="estimado" detalhe={`Meta padrão: ${formatarPercentual(ctx.configuracao.margemPadrao, 0)}`} />
         <CartaoKpi
-          rotulo={porPeca ? "Fixo por peça" : "Rateio fixo"}
+          rotulo="Parte das despesas da loja"
           valor={porPeca ? formatarMoeda(ctx.rateio.valorPorPecaCentavos ? arredondarCentavos(ctx.rateio.valorPorPecaCentavos) : null) : formatarPercentual(ctx.rateio.rf?.toNumber() ?? null, 1)}
           icone={Scale}
           tipo="estimado"
           detalhe={porPeca ? "Despesas fixas em cada peça" : "Do preço de cada peça"}
         />
         <CartaoKpi
-          rotulo="Peças abaixo da margem"
+          rotulo="Peças abaixo da meta"
           valor={`${resumo.abaixoDaMargem + resumo.emPrejuizo} SKUs`}
           icone={AlertTriangle}
           destaque={resumo.emPrejuizo > 0 ? "alerta" : "normal"}

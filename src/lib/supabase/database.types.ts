@@ -715,6 +715,7 @@ export type Database = {
           observacoes: string | null
           criado_em: string
           atualizado_em: string
+          fotos: string[]
         }
         Insert: {
           id?: string
@@ -735,6 +736,7 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           atualizado_em?: string
+          fotos?: string[]
         }
         Update: {
           id?: string
@@ -755,6 +757,7 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           atualizado_em?: string
+          fotos?: string[]
         }
         Relationships: [
           {

@@ -56,6 +56,8 @@ export interface ProdutoCompleto {
   produto: LinhaProduto;
   variantes: (LinhaVariante & { saldo: number })[];
   foto: string | null;
+  /** Todas as fotos na ordem (a primeira é a principal), com link temporário para mostrar. */
+  fotos: { caminho: string; url: string }[];
   historico: { id: string; campo: string; valor_anterior_centavos: number | null; valor_novo_centavos: number | null; motivo: string | null; criado_em: string }[];
 }
 
@@ -73,13 +75,15 @@ export async function carregarProduto(supabase: ClienteSupabase, id: string): Pr
       .order("criado_em", { ascending: false })
       .limit(50)
       .then((r) => exigir(r, "histórico")),
-    assinarFotos(supabase, [produto.imagem_url]),
+    assinarFotos(supabase, [produto.imagem_url, ...(produto.fotos ?? [])]),
   ]);
+  const caminhosFotos = produto.fotos?.length ? produto.fotos : produto.imagem_url ? [produto.imagem_url] : [];
   const saldo = new Map(saldos.map((s) => [s.variante_id, Number(s.saldo ?? 0)]));
   return {
     produto,
     variantes: variantes.map((v) => ({ ...v, saldo: saldo.get(v.id) ?? 0 })),
     foto: produto.imagem_url ? (fotos.get(produto.imagem_url) ?? null) : null,
+    fotos: caminhosFotos.flatMap((c) => (fotos.get(c) ? [{ caminho: c, url: fotos.get(c)! }] : [])),
     historico: historico.map((h) => ({
       ...h,
       valor_anterior_centavos: h.valor_anterior_centavos === null ? null : Number(h.valor_anterior_centavos),

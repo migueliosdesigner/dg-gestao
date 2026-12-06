@@ -152,7 +152,7 @@ export function FormularioConfiguracoes({ configuracao: c, despesas, formaPadrao
               aoMudar={setTolerancia}
               obrigatorio
               erro={erro("tolerancia_margem")}
-              ajuda="Até margem + tolerância a peça fica &quot;Dentro da margem&quot;."
+              ajuda="Até margem + tolerância a peça fica como &quot;Preço saudável&quot;."
             />
             <CampoPercentual
               rotulo="Imposto sobre a venda"

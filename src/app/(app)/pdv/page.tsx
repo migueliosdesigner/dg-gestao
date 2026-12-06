@@ -9,7 +9,7 @@ import { carregarLoja } from "@/lib/dados/loja";
 import { obterSessao } from "@/lib/supabase/sessao";
 import { PainelPdv, type DadosPdv } from "./painel";
 
-export const metadata: Metadata = { title: "PDV" };
+export const metadata: Metadata = { title: "Nova venda" };
 
 export default async function PaginaPdv() {
   const { supabase } = await obterSessao();
@@ -36,7 +36,7 @@ export default async function PaginaPdv() {
   } catch (e) {
     return (
       <>
-        <CabecalhoPagina titulo="PDV" />
+        <CabecalhoPagina titulo="Nova venda" />
         <FalhaCarregamento erro={e} />
       </>
     );
@@ -44,11 +44,10 @@ export default async function PaginaPdv() {
   return (
     <>
       <CabecalhoPagina
-        titulo="PDV"
-        descricao="Venda rápida: escolha as peças, ajuste descontos e confira a margem antes de confirmar."
+        titulo="Nova venda"
         acoes={
           <BotaoLink href="/pdv/pedidos" variante="secundario">
-            <ReceiptText size={16} aria-hidden /> Pedidos
+            <ReceiptText size={16} aria-hidden /> Vendas feitas
           </BotaoLink>
         }
       />

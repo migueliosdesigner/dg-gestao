@@ -129,6 +129,8 @@ export const esquemaProduto = z
     fornecedor_id: zIdOpcional,
     colecao: zTextoOpcional(80),
     imagem_url: zTextoOpcional(500),
+    /** Lista completa de fotos (caminhos no Storage), a primeira é a principal. Ausente = não mexe. */
+    fotos: z.array(z.string().min(1).max(500)).max(8, "Até 8 fotos por peça.").optional(),
     custo_aquisicao_centavos: zMoeda({ rotulo: "o custo de compra" }),
     frete_rateado_centavos: zMoeda().transform((v) => v ?? 0),
     embalagem_centavos: zMoeda().transform((v) => v ?? 0),

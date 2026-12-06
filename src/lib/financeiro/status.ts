@@ -5,11 +5,11 @@ export type StatusRentabilidade = "dados_insuficientes" | "prejuizo" | "abaixo_m
 export const TOLERANCIA_PADRAO = 0.05;
 
 export const ROTULO_STATUS: Record<StatusRentabilidade, string> = {
-  dados_insuficientes: "Dados insuficientes",
-  prejuizo: "Prejuízo",
-  abaixo_margem: "Abaixo da margem",
-  dentro_margem: "Dentro da margem",
-  acima_margem: "Acima da margem",
+  dados_insuficientes: "Faltam dados",
+  prejuizo: "Venda com prejuízo",
+  abaixo_margem: "Margem abaixo da meta",
+  dentro_margem: "Preço saudável",
+  acima_margem: "Acima da meta",
 };
 
 export interface StatusEntrada {

@@ -12,7 +12,7 @@
   --papel: #fcfaf6;
   --caramelo: #c9a27e;
   --texto: #3e2016;
-  --texto-suave: #7a6458;
+  --texto-suave: #6e584c;
   --linha: #e6d9cb;
 
   /* Sidebar: sempre marrom com texto creme, como no editor do catálogo */
@@ -34,7 +34,14 @@
   --status-insuficiente: #8c8c8c;
 
   --erro: #a23b2a;
+
+  /* Largura do menu do computador (recolhido: só ícones) */
+  --largura-menu: 15rem;
   color-scheme: light;
+}
+
+[data-menu="recolhido"] {
+  --largura-menu: 4.5rem;
 }
 
 .escuro {
@@ -43,8 +50,8 @@
   --papel: #2a1d17;
   --caramelo: #c9a27e;
   --texto: #f3e8dc;
-  --texto-suave: #b9a79b;
-  --linha: #3b2c24;
+  --texto-suave: #c7b6aa;
+  --linha: #4a382e;
 
   --sidebar: #160e0b;
   --sidebar-texto: #f3e8dc;
@@ -55,6 +62,11 @@
 
   --calculado: #241914;
   --erro: #e0806f;
+  --status-prejuizo: #e0806f;
+  --status-abaixo: #e0b060;
+  --status-dentro: #8fbf87;
+  --status-acima: #7fbcbc;
+  --status-insuficiente: #a8a8a8;
   color-scheme: dark;
 }
 
@@ -106,4 +118,52 @@ input[inputmode="decimal"] {
 :focus-visible {
   outline: 2px solid var(--caramelo);
   outline-offset: 2px;
+}
+
+/* Celular: sem zoom ao focar campos (iOS amplia campos com fonte < 16px) e toques sem atraso */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+html {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Animações curtas (150–250 ms) para folhas e fundos */
+@keyframes subir-folha {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animar-folha {
+  animation: subir-folha 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.animar-fundo {
+  animation: aparecer 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

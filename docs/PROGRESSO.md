@@ -107,5 +107,25 @@ Registre aqui só o que está **pronto e testado**. Formato: data · fase · o q
 **Pendente**
 - Aplicar a 0008 no Supabase (SQL Editor).
 
+## 2026-12-06 · P1: celular primeiro, navegação, nova venda e cadastro rápido
+**Entregue**
+- Navegação: no celular, barra inferior com Início, Estoque, **Vender** (botão central em destaque), Clientes e Mais (folha com os demais módulos, Ajuda, tema e Sair). No computador, menu lateral agrupado em Dia a dia, Gestão e Configurações, com botão "Nova venda" e opção de recolher (só ícones), lembrada no aparelho. Nomes do dia a dia: Início, Vendas, Agenda, Peças e preços, Preferências.
+- PWA: `manifest.webmanifest` com nome "DG Concept" e ícones DG (192 e 512), tela cheia, áreas seguras (notch e barra do iPhone), sem zoom ao tocar em campos no iOS.
+- Tema: contraste maior no escuro, status com cores próprias no escuro, animações de 150–250 ms e respeito a "reduzir movimento". Avisos aparecem no topo no celular (não cobrem a barra nem o carrinho).
+- **Nova venda**: grade com fotos ou lista compacta (lembrada no aparelho); busca sem acento por nome, código, categoria, cor e tamanho; código exato + Enter adiciona direto (leitor de código de barras); atalhos das peças vendidas recentemente; toque na peça abre seletor de cor e tamanho com quantidade disponível e tamanhos sem estoque apagados e explicados; peça com uma opção só entra direto. Carrinho lateral no PC e barra fixa "Ver carrinho" no celular. Pagamento em botões grandes, troco para dinheiro, cliente com cadastro rápido, desconto por peça e na venda (R$ ou %), canal, observações e "quanto sobra" num bloco que abre. Venda em andamento é guardada no aparelho e volta se a página recarregar; "Guardar para depois" deixa vendas em espera para retomar. Ao confirmar: tela de sucesso com comprovante não fiscal pronto para o WhatsApp (da cliente, se tiver telefone válido) e "Nova venda".
+- **Cadastro rápido de peça** (`/produtos/novo`): fotos, nome, categoria, custo, preço (com sugerido, mínimo, sobra por peça, status e desconto máximo ao vivo), tamanhos em botões (PP a G3 e U, mais personalizados), cores opcionais, grade de quantidades com "todas com 1/2/3", códigos gerados sozinhos; o resto em "Mais opções". O cadastro completo continua em "Cadastro completo".
+- **Fotos**: até 8 por peça (migration 0009, coluna `fotos`), câmera e galeria em botões separados (várias de uma vez), prévia, foto principal, mudar ordem e remover; reduzidas para 1600 px em WebP (JPEG onde não há WebP) com rotação corrigida; enviadas só ao salvar, com nova tentativa, e apagadas se o cadastro falhar (sem arquivos órfãos). Fotos removidas na edição saem do Storage. Também no cadastro completo e na edição.
+- Status de preço em linguagem do dia a dia: Preço saudável, Margem abaixo da meta, Venda com prejuízo, Faltam dados.
+
+**Como foi verificado**
+- `npm test`: 306 testes (33 arquivos), novos: telefone para WhatsApp, busca sem acento, códigos automáticos.
+- `npm run lint`, `npm run typecheck` e `next build` sem erros.
+- No navegador, com página temporária de dados fictícios (apagada, não commitada), em 375 px: venda (seletor de tamanho, carrinho, venda recuperada após recarregar), cadastro rápido (tamanhos, quantidades, botão fixo) e menu Mais; em 1280 px: menu lateral e carrinho lateral.
+
+**Pendente**
+- Aplicar a migration 0009 no Supabase (sem ela, a peça guarda só a foto principal e o sistema avisa).
+- Não testado em iPhone e Android reais (câmera, teclado e instalação na tela de início).
+- Pagamento dividido e parcelamento ficam para a P2, com o fechamento de caixa.
+
 ## Próximo passo
 Aplicar as migrations 0002 a 0006 no Supabase, desligar o cadastro público, criar a conta da proprietária e conferir tudo com dados reais. Depois, 4.5 (importação do resto da planilha) e Fase 5 (publicação).

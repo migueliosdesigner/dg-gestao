@@ -1,9 +1,9 @@
 "use client";
 
-import { Camera, Copy, Plus, Save, Trash2, Wand2 } from "lucide-react";
+import { Copy, Plus, Save, Trash2, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
-import { Miniatura } from "@/components/produtos/miniatura";
+import { useMemo, useState, useTransition } from "react";
+import { apagarFotos, EditorFotos, enviarFotos, type FotoEditor } from "@/components/produtos/fotos";
 import { Aviso } from "@/components/ui/aviso";
 import { BadgeStatus } from "@/components/ui/badge-status";
 import { Botao } from "@/components/ui/botao";
@@ -15,7 +15,6 @@ import { ValorCalculado } from "@/components/ui/valor-calculado";
 import { arredondarCentavos } from "@/lib/financeiro/decimal";
 import { montarContextoLoja, precificarProduto, type ContextoLojaEntrada } from "@/lib/financeiro/contexto";
 import { formatarMoeda, formatarMultiplicador, formatarPercentual, percentualParaDecimal, reaisParaCentavos } from "@/lib/formatos";
-import { criarClienteNavegador } from "@/lib/supabase/client";
 import type { LinhaProduto, LinhaVariante } from "@/lib/dados/mapeadores";
 import { salvarProduto } from "./acoes";
 
@@ -36,7 +35,7 @@ interface Props {
   uid: string;
   produto: LinhaProduto | null;
   variantes: (LinhaVariante & { saldo: number })[];
-  foto: string | null;
+  fotos: { caminho: string; url: string }[];
   entradas: ContextoLojaEntrada;
   categorias: { id: string; nome: string }[];
   fornecedores: { id: string; nome: string }[];
@@ -45,18 +44,7 @@ interface Props {
 const novaChave = () => Math.random().toString(36).slice(2);
 const TAMANHOS_PADRAO = "PP, P, M, G, GG";
 
-/** Reduz a foto para no máximo 1200 px e WebP antes de enviar (o bucket aceita até 5 MB). */
-async function prepararFoto(arquivo: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(arquivo);
-  const escala = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * escala);
-  canvas.height = Math.round(bitmap.height * escala);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((ok, falha) => canvas.toBlob((b) => (b ? ok(b) : falha(new Error("Não foi possível converter a foto."))), "image/webp", 0.85));
-}
-
-export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, foto: fotoInicial, entradas, categorias, fornecedores }: Props) {
+export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fotos: fotosIniciais, entradas, categorias, fornecedores }: Props) {
   const router = useRouter();
   const notificar = useNotificar();
   const [salvando, iniciar] = useTransition();
@@ -76,10 +64,8 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
   const [outros, setOutros] = useState(centavosParaTexto(p ? Number(p.outros_custos_centavos) || null : null));
   const [margem, setMargem] = useState(p?.margem_desejada != null ? decimalParaTextoPercentual(Number(p.margem_desejada)) : "");
   const [preco, setPreco] = useState(centavosParaTexto(p?.preco_praticado_centavos ?? null));
-  const [imagem, setImagem] = useState<string | null>(p?.imagem_url ?? null);
-  const [fotoPrevia, setFotoPrevia] = useState<string | null>(fotoInicial);
-  const [enviandoFoto, setEnviandoFoto] = useState(false);
-  const entradaFoto = useRef<HTMLInputElement>(null);
+  const [fotos, setFotos] = useState<FotoEditor[]>(() => fotosIniciais.map((f) => ({ tipo: "salva", caminho: f.caminho, previa: f.url })));
+  const [progressoFotos, setProgressoFotos] = useState<string | null>(null);
   const [tamanhos, setTamanhos] = useState(TAMANHOS_PADRAO);
   const [variantes, setVariantes] = useState<VarianteForm[]>(
     varsIniciais.length > 0
@@ -128,29 +114,23 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
     setVariantes([...mantidas, ...novas].length > 0 ? [...mantidas, ...novas] : variantes);
   };
 
-  const enviarFoto = async (arquivo: File | undefined) => {
-    if (!arquivo) return;
-    if (!arquivo.type.startsWith("image/")) return notificar({ tipo: "erro", texto: "Escolha um arquivo de imagem (JPG, PNG ou WebP)." });
-    setEnviandoFoto(true);
-    try {
-      const blob = await prepararFoto(arquivo);
-      const caminho = `${uid}/${crypto.randomUUID()}.webp`;
-      const { error } = await criarClienteNavegador().storage.from("produtos").upload(caminho, blob, { contentType: "image/webp", upsert: false });
-      if (error) throw error;
-      setImagem(caminho);
-      setFotoPrevia(URL.createObjectURL(blob));
-      notificar({ tipo: "sucesso", texto: "Foto enviada. Salve o produto para confirmar." });
-    } catch (e) {
-      notificar({ tipo: "erro", texto: `Não foi possível enviar a foto: ${e instanceof Error ? e.message : "erro desconhecido"}.` });
-    } finally {
-      setEnviandoFoto(false);
-      if (entradaFoto.current) entradaFoto.current.value = "";
-    }
-  };
-
   const salvar = () => {
     setErroGeral(null);
     iniciar(async () => {
+      // Fotos novas sobem agora; se o cadastro falhar, são apagadas (nada fica solto no Storage)
+      let caminhos: string[];
+      let enviadas: string[] = [];
+      try {
+        if (fotos.some((f) => f.tipo === "nova")) setProgressoFotos("Enviando fotos…");
+        ({ caminhos, enviadas } = await enviarFotos(uid, fotos, (n, t) => setProgressoFotos(`Enviando foto ${n} de ${t}…`)));
+      } catch (e) {
+        setProgressoFotos(null);
+        const msg = `Não foi possível enviar as fotos (${e instanceof Error ? e.message : "falha na conexão"}). Confira a internet e tente de novo.`;
+        setErroGeral(msg);
+        notificar({ tipo: "erro", texto: msg });
+        return;
+      }
+      setProgressoFotos(null);
       const res = await salvarProduto({
         id: p?.id ?? null,
         sku,
@@ -158,7 +138,8 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
         categoria_id: categoriaId,
         fornecedor_id: fornecedorId,
         colecao,
-        imagem_url: imagem,
+        imagem_url: caminhos[0] ?? null,
+        fotos: caminhos,
         custo_aquisicao_centavos: custo,
         frete_rateado_centavos: frete,
         embalagem_centavos: embalagem,
@@ -170,6 +151,7 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
         variantes: variantes.map((v) => ({ id: v.id, sku: v.sku, tamanho: v.tamanho, cor: v.cor, estoque_minimo: v.estoque_minimo, ativo: v.ativo, quantidade_inicial: v.id ? "" : v.quantidade })),
       });
       if (!res.ok) {
+        await apagarFotos(enviadas);
         setErros(res.campos ?? {});
         setErroGeral(res.erro);
         if (!res.campos) notificar({ tipo: "erro", texto: res.erro });
@@ -205,24 +187,9 @@ export function FormularioProduto({ uid, produto: p, variantes: varsIniciais, fo
         <Cartao>
           <CabecalhoCartao titulo="Identificação" />
           <div className="grid gap-4 p-5 sm:grid-cols-[auto_1fr]">
-            <div className="flex flex-col items-center gap-2">
-              <Miniatura src={fotoPrevia} nome={nome || "Produto"} tamanho={96} />
-              <input ref={entradaFoto} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" id="foto-produto" onChange={(e) => enviarFoto(e.target.files?.[0])} />
-              <label htmlFor="foto-produto" className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-marrom hover:underline">
-                <Camera size={13} aria-hidden /> {enviandoFoto ? "Enviando…" : imagem ? "Trocar foto" : "Adicionar foto"}
-              </label>
-              {imagem && (
-                <button
-                  type="button"
-                  className="text-xs text-texto-suave hover:text-status-prejuizo"
-                  onClick={() => {
-                    setImagem(null);
-                    setFotoPrevia(null);
-                  }}
-                >
-                  Remover foto
-                </button>
-              )}
+            <div className="sm:w-64">
+              <EditorFotos fotos={fotos} aoMudar={setFotos} aoErro={(m) => notificar({ tipo: "erro", texto: m })} desabilitado={salvando} />
+              {progressoFotos && <p className="mt-1 text-xs font-semibold text-marrom">{progressoFotos}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo rotulo="Nome da peça" value={nome} onChange={(e) => setNome(e.target.value)} obrigatorio erro={erros.nome} classeEnvoltorio="sm:col-span-2" placeholder="Ex.: Vestido Midi Linho Helena" />
