@@ -1,0 +1,72 @@
+# Backup diário do DG Gestão: banco (pg_dump) + fotos do Storage, guardados 30 dias como artefato
+# privado do repositório (só quem tem acesso ao repositório baixa).
+#
+# Configuração (uma vez): GitHub → repositório → Settings → Secrets and variables → Actions → New secret
+#   SUPABASE_DB_URL            Supabase → Connect → "Session pooler" (URI com a senha do banco)
+#   SUPABASE_URL               a mesma NEXT_PUBLIC_SUPABASE_URL do .env.local
+#   SUPABASE_SERVICE_ROLE_KEY  Supabase → Project Settings → API Keys → secret key (nunca no site)
+#   BACKUP_SENHA               uma senha longa só sua: o arquivo é cifrado com ela (guarde-a fora do GitHub)
+# Restauração: docs/BACKUP.md.
+name: Backup diário
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 03:00 em São Paulo
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar pg_dump 17 (mesma versão do Supabase)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Banco (dados + estrutura do schema public e usuários)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p backup
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" -Fc --no-owner --no-privileges -n public -f backup/banco-public.dump
+          # auth.users só com id e e-mail: as tabelas apontam para o id da dona
+          /usr/lib/postgresql/17/bin/psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "\copy (select id, email, created_at from auth.users) to 'backup/usuarios.csv' csv header"
+          /usr/lib/postgresql/17/bin/pg_restore --list backup/banco-public.dump | grep -c "TABLE DATA" > backup/tabelas.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fotos do Storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          npm install --no-save --no-package-lock @supabase/supabase-js@2
+          node scripts/backup-fotos.mjs backup/fotos
+
+      - name: Compactar e cifrar
+        env:
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          test -n "$BACKUP_SENHA" || { echo "Defina o segredo BACKUP_SENHA"; exit 1; }
+          nome="dg-gestao-$(TZ=America/Sao_Paulo date +%F)"
+          tar -czf "$nome.tar.gz" backup
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_SENHA" --symmetric --cipher-algo AES256 -o "$nome.tar.gz.gpg" "$nome.tar.gz"
+          rm -rf backup "$nome.tar.gz"
+          echo "NOME=$nome" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NOME }}
+          path: ${{ env.NOME }}.tar.gz.gpg
+          retention-days: 30
+          if-no-files-found: error
