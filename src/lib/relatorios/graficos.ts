@@ -28,6 +28,8 @@ export interface ContaGrafico {
   vencimento: string;
   valorCentavos: number;
   pagoEm: string | null;
+  /** Pagamentos − estornos (parcial conta só o que saiu). */
+  pagoCentavos: number;
 }
 
 export interface EntradaGraficos {
@@ -212,7 +214,7 @@ export function montarGraficos(e: EntradaGraficos): Graficos {
       mes: m,
       rotulo: nomeDoMes(m, true),
       pagar: doPeriodo.reduce((t, c) => t + c.valorCentavos, 0),
-      pago: doPeriodo.filter((c) => c.pagoEm).reduce((t, c) => t + c.valorCentavos, 0),
+      pago: doPeriodo.reduce((t, c) => t + Math.min(c.pagoCentavos, c.valorCentavos), 0),
       receberEstimado: receber.get(m) ?? 0,
     };
   });

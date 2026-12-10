@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizarConta } from "@/lib/despesas/contas";
 import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
 import { deslocarMes, limitesDoMes } from "@/lib/relatorios/periodo";
 import type { ContaGrafico, PagamentoGrafico } from "@/lib/relatorios/graficos";
@@ -77,7 +78,7 @@ export async function carregarExtrasGraficos(
     ),
     supabase
       .from("contas_pagar")
-      .select("vencimento, valor_centavos, pago_em")
+      .select("*")
       .gte("vencimento", de)
       .lte("vencimento", fimContas)
       .then((r) => exigir(r, "contas a pagar")),
@@ -97,7 +98,10 @@ export async function carregarExtrasGraficos(
   for (const l of [...doMes, ...parcelados]) if (l.pedidos) porId.set(l.id, l);
   return {
     pagamentos: [...porId.values()].map(paraPagamento),
-    contas: contas.map((c) => ({ vencimento: c.vencimento, valorCentavos: Number(c.valor_centavos), pagoEm: c.pago_em })),
+    contas: contas.map((c) => {
+      const n = normalizarConta(c);
+      return { vencimento: n.vencimento, valorCentavos: n.valor_centavos, pagoEm: n.pago_em, pagoCentavos: n.pago_centavos };
+    }),
     clientesComCompraAntes: new Set(antes.map((p) => p.cliente_id).filter((x): x is string => Boolean(x))),
   };
 }

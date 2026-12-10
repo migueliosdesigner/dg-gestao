@@ -36,6 +36,12 @@ export function aniversarioProximo(aniversario: string | null, hoje: string, dia
   return false;
 }
 
+/** Mensagem de aniversário (usada na ficha da cliente e na agenda). */
+export function mensagemAniversario(nomeCompleto: string, ehHoje: boolean): string {
+  const nome = primeiroNome(nomeCompleto);
+  return `Oi, ${nome}! ${ehHoje ? "Feliz aniversário!" : "Seu aniversário está chegando!"} 🎉 Separei um carinho especial para você aqui na Dany Gontijo Concept. Passa aqui para ver?`;
+}
+
 export function mensagensProntas(c: ContextoMensagem): MensagemPronta[] {
   const nome = primeiroNome(c.nome);
   const lista: MensagemPronta[] = [];
@@ -44,7 +50,7 @@ export function mensagensProntas(c: ContextoMensagem): MensagemPronta[] {
     lista.push({
       chave: "aniversario",
       titulo: hojeE ? "Parabéns (é hoje!)" : "Aniversário chegando",
-      texto: `Oi, ${nome}! ${hojeE ? "Feliz aniversário!" : "Seu aniversário está chegando!"} 🎉 Separei um carinho especial para você aqui na Dany Gontijo Concept. Passa aqui para ver?`,
+      texto: mensagemAniversario(c.nome, hojeE),
     });
   }
   if (c.saldoValeCentavos > 0) {

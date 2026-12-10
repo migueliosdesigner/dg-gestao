@@ -3,6 +3,7 @@ import { custosDiretos } from "@/lib/financeiro/composicao";
 import { precificarProduto, type ContextoLoja, type ContextoLojaEntrada, type ProdutoParaPrecificar } from "@/lib/financeiro/contexto";
 import type { Periodicidade } from "@/lib/financeiro/periodicidade";
 import type { StatusRentabilidade } from "@/lib/financeiro/status";
+import { normalizarConta } from "@/lib/despesas/contas";
 import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
 import type { DespesaDRE } from "@/lib/relatorios/dre";
 import type { MovimentoGiro } from "@/lib/relatorios/giro";
@@ -278,12 +279,16 @@ export async function carregarExtrasPainel(supabase: ClienteSupabase) {
  */
 export async function carregarInicio(supabase: ClienteSupabase, ate: string) {
   const [contas, clientes] = await Promise.all([
-    supabase.from("contas_pagar").select("id, descricao, valor_centavos, vencimento, pago_em").is("pago_em", null).lte("vencimento", ate).order("vencimento").limit(200),
+    // "*": com e sem pago_centavos (migration 0012). pago_em nulo = ainda tem saldo (inclui as parciais).
+    supabase.from("contas_pagar").select("*").is("pago_em", null).lte("vencimento", ate).order("vencimento").limit(200),
     supabase.from("clientes").select("id", { count: "exact", head: true }),
   ]);
   return {
     contasDisponivel: !contas.error,
-    contas: (contas.data ?? []).map((c) => ({ ...c, valor_centavos: Number(c.valor_centavos) })),
+    contas: (contas.data ?? []).map((c) => {
+      const n = normalizarConta(c);
+      return { id: n.id, descricao: n.descricao, valor_centavos: n.valor_centavos, vencimento: n.vencimento, pago_em: n.pago_em, pago_centavos: n.pago_centavos };
+    }),
     totalClientes: clientes.count ?? 0,
   };
 }

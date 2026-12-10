@@ -5,7 +5,8 @@ import { funcaoAusente, traduzirErroBanco, type ResultadoAcao } from "@/lib/acoe
 import { carregarLoja, registrarImpacto } from "@/lib/dados/loja";
 import { ERRO_SESSAO, sessaoDaAcao } from "@/lib/supabase/sessao";
 import { errosPorCampo, formParaObjeto } from "@/lib/validacao/campos";
-import { esquemaConta, esquemaDespesa } from "@/lib/validacao/cadastros";
+import { esquemaConta, esquemaDespesa, esquemaPagamentoConta } from "@/lib/validacao/cadastros";
+import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
 
 type Impacto = { eventoId: string; afetados: number } | null;
 
@@ -72,14 +73,43 @@ export async function gerarContasDoMes(mes: string): Promise<ResultadoAcao> {
   return { ok: true, mensagem: data ? `${data} conta(s) lançada(s).` : "As contas deste mês já estavam lançadas." };
 }
 
-export async function marcarConta(id: string, paga: boolean, dia: string): Promise<ResultadoAcao> {
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return { ok: false, erro: "Conta inválida." };
+// ---------------------------------------------------------------
+// Pagamentos de contas (migration 0012): integral ou parcial, com estorno rastreável
+// ---------------------------------------------------------------
+const AVISO_0012 = "Registrar pagamentos precisa da atualização do banco (migration 0012).";
+
+export async function registrarPagamentoConta(_: ResultadoAcao, fd: FormData): Promise<ResultadoAcao> {
+  const v = esquemaPagamentoConta.safeParse(formParaObjeto(fd));
+  if (!v.success) return { ok: false, erro: "Confira os campos destacados.", campos: errosPorCampo(v.error) };
+  if (v.data.data > diaEmSaoPaulo(new Date())) return { ok: false, erro: "Confira os campos destacados.", campos: { data: "A data do pagamento não pode ser no futuro." } };
   const sessao = await sessaoDaAcao();
   if (!sessao) return ERRO_SESSAO;
-  const { error } = await sessao.supabase.from("contas_pagar").update({ pago_em: paga ? dia : null }).eq("id", id);
-  if (error) return { ok: false, erro: semTabela(error) ? AVISO_0010 : traduzirErroBanco(error) };
+  const d = v.data;
+  const { error } = await sessao.supabase.rpc("registrar_pagamento_conta", {
+    p_chave: d.chave,
+    p_conta_id: d.conta_id,
+    p_data: d.data,
+    p_valor_centavos: d.valor_centavos,
+    p_forma: d.forma,
+    p_observacao: d.observacao ?? undefined,
+  });
+  if (error) return { ok: false, erro: funcaoAusente(error) ? AVISO_0012 : traduzirErroBanco(error) };
   revalidatePath("/despesas");
-  return { ok: true, mensagem: paga ? "Conta marcada como paga." : "Conta voltou para a pagar." };
+  revalidatePath("/tarefas");
+  return { ok: true, mensagem: "Pagamento registrado." };
+}
+
+export async function estornarPagamentoConta(id: string, motivo: string): Promise<ResultadoAcao> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, erro: "Pagamento inválido." };
+  const m = motivo.trim().slice(0, 300);
+  if (!m) return { ok: false, erro: "Informe o motivo do estorno." };
+  const sessao = await sessaoDaAcao();
+  if (!sessao) return ERRO_SESSAO;
+  const { error } = await sessao.supabase.rpc("estornar_pagamento_conta", { p_pagamento_id: id, p_motivo: m });
+  if (error) return { ok: false, erro: funcaoAusente(error) ? AVISO_0012 : traduzirErroBanco(error) };
+  revalidatePath("/despesas");
+  revalidatePath("/tarefas");
+  return { ok: true, mensagem: "Pagamento estornado. Ele continua no histórico da conta." };
 }
 
 export async function salvarConta(_: ResultadoAcao, fd: FormData): Promise<ResultadoAcao> {
@@ -102,6 +132,8 @@ export async function excluirConta(id: string): Promise<ResultadoAcao> {
   const sessao = await sessaoDaAcao();
   if (!sessao) return ERRO_SESSAO;
   const { error } = await sessao.supabase.from("contas_pagar").delete().eq("id", id);
+  // Conta com pagamento não sai (o histórico de caixa ficaria sem a conta): estorne os pagamentos antes.
+  if (error?.code === "23503") return { ok: false, erro: "Esta conta tem pagamentos registrados. Estorne os pagamentos antes de excluir." };
   if (error) return { ok: false, erro: traduzirErroBanco(error) };
   revalidatePath("/despesas");
   return { ok: true, mensagem: "Conta excluída." };

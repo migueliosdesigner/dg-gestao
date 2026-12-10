@@ -1,12 +1,12 @@
 "use client";
 
-import { Cake, CalendarDays, ChevronLeft, ChevronRight, Flag, List, Plus, Receipt, Repeat, Rows3, Tags, Target, Trash2 } from "lucide-react";
+import { Cake, CalendarDays, ChevronLeft, ChevronRight, CircleCheck, ExternalLink, Flag, List, ListChecks, Plus, Receipt, Repeat, Rows3, Tags, Target, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { ListaCategorias } from "@/app/(app)/configuracoes/categorias";
 import { useResultadoAcao } from "@/components/comum/usar-resultado";
-import { Botao } from "@/components/ui/botao";
+import { Botao, classesBotao } from "@/components/ui/botao";
 import { Cartao } from "@/components/ui/cartao";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { AreaTexto, Campo, CLASSE_ENTRADA, Selecao } from "@/components/ui/campo";
@@ -17,7 +17,8 @@ import type { ResultadoAcao } from "@/lib/acoes";
 import type { LinhaCategoria } from "@/lib/dados/mapeadores";
 import { formatarMoeda } from "@/lib/formatos";
 import { diaEmSaoPaulo } from "@/lib/pdv/periodo";
-import { eventosAutomaticos, type EntradaAutomaticos, type EventoAutomatico } from "@/lib/tarefas/automaticos";
+import { restanteConta } from "@/lib/despesas/contas";
+import { eventosAutomaticos, somarDias, type EntradaAutomaticos, type EventoAutomatico, type TipoAutomatico } from "@/lib/tarefas/automaticos";
 import { partesSP } from "@/lib/tarefas/datas";
 import { diaISO, diasDaSemana, expandirOcorrencias, gradeDoMes, paraData, type Ocorrencia, type Recorrencia } from "@/lib/tarefas/recorrencia";
 import { PRIORIDADES, RECORRENCIAS, STATUS_TAREFA } from "@/lib/validacao/operacao";
@@ -39,8 +40,20 @@ export interface TarefaDoCalendario {
 }
 
 type Vista = "mes" | "semana" | "lista";
-export type DadosAutomaticos = Pick<EntradaAutomaticos, "contas" | "clientes" | "metas">;
-const ICONE_AUTO = { conta: Receipt, aniversario: Cake, meta: Target } as const;
+export type DadosAutomaticos = Pick<EntradaAutomaticos, "contas" | "pagamentos" | "clientes" | "metas">;
+const ICONE_AUTO = { vencimento: Receipt, pagamento: CircleCheck, aniversario: Cake, meta: Target } as const;
+type TipoFiltro = TipoAutomatico | "tarefa";
+/** Filtros por tipo de evento, com o ícone e a cor de cada um. */
+const TIPOS: readonly { tipo: TipoFiltro; rotulo: string; icone: typeof Receipt; cor: string }[] = [
+  { tipo: "tarefa", rotulo: "Tarefas", icone: ListChecks, cor: "text-marrom" },
+  { tipo: "vencimento", rotulo: "Vencimentos", icone: Receipt, cor: "text-status-abaixo" },
+  { tipo: "pagamento", rotulo: "Pagamentos", icone: CircleCheck, cor: "text-status-dentro" },
+  { tipo: "aniversario", rotulo: "Aniversários", icone: Cake, cor: "text-caramelo" },
+  { tipo: "meta", rotulo: "Metas", icone: Target, cor: "text-texto-suave" },
+];
+const COR_TOM = { erro: "text-status-prejuizo", alerta: "text-status-abaixo", ok: "text-status-dentro", neutro: "text-texto-suave" } as const;
+const corEvento = (e: EventoAutomatico) => (e.tipo === "aniversario" ? "text-caramelo" : COR_TOM[e.tom]);
+const BORDA_TOM = { erro: "border-status-prejuizo", alerta: "border-status-abaixo", ok: "border-status-dentro", neutro: "border-linha" } as const;
 /** Atalhos de planejamento: preenchem o começo do título. */
 const MODELOS = ["Post", "Stories", "Reels", "Campanha", "Lançamento", "Compra de fornecedor"] as const;
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -177,7 +190,15 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
   const [foco, setFoco] = useState(hoje); // dia de referência da navegação
   const [selecionado, setSelecionado] = useState(hoje);
   const [soAbertas, setSoAbertas] = useState(false);
-  const [verAutomaticos, setVerAutomaticos] = useState(true);
+  const [tipos, setTipos] = useState<ReadonlySet<TipoFiltro>>(() => new Set(TIPOS.map((t) => t.tipo)));
+  const [evento, setEvento] = useState<EventoAutomatico | null>(null);
+  const alternarTipo = (t: TipoFiltro) =>
+    setTipos((s) => {
+      const n = new Set(s);
+      if (n.has(t)) n.delete(t);
+      else n.add(t);
+      return n;
+    });
   const [categoria, setCategoria] = useState("");
   const [dialogo, setDialogo] = useState<{ aberto: boolean; tarefa: TarefaDoCalendario | null; dia: string }>({ aberto: false, tarefa: null, dia: hoje });
   const [gerirCategorias, setGerirCategorias] = useState(false);
@@ -185,7 +206,7 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
 
   const cor = useMemo(() => new Map(categorias.map((c) => [c.id, c.cor ?? COR_PADRAO])), [categorias]);
   const nomeCat = useMemo(() => new Map(categorias.map((c) => [c.id, c.nome])), [categorias]);
-  const visiveis = tarefas.filter((t) => (!soAbertas || t.status !== "feito") && (categoria === "" || t.categoria_id === categoria));
+  const visiveis = tipos.has("tarefa") ? tarefas.filter((t) => (!soAbertas || t.status !== "feito") && (categoria === "" || t.categoria_id === categoria)) : [];
 
   const dFoco = paraData(foco);
   const dias = vista === "mes" ? gradeDoMes(dFoco.getFullYear(), dFoco.getMonth()) : vista === "semana" ? diasDaSemana(foco) : [];
@@ -197,7 +218,11 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
   const atrasadas = visiveis.filter((t) => !t.recorrencia && t.status !== "feito" && partesSP(t.inicio).dia < hoje);
   // Vencimentos, aniversários e metas entram sozinhos (somente leitura: cada um abre a própria tela).
   // Janela visível e sempre o dia de hoje (para o quadro "Hoje").
-  const autos = verAutomaticos ? eventosAutomaticos({ ...automaticos, de: janela.de < hoje ? janela.de : hoje, ate: janela.ate > hoje ? janela.ate : hoje, hoje, moeda: formatarMoeda }) : [];
+  const autos = eventosAutomaticos({ ...automaticos, de: janela.de < hoje ? janela.de : hoje, ate: janela.ate > hoje ? janela.ate : hoje, hoje, moeda: formatarMoeda }).filter((e) => tipos.has(e.tipo));
+  // Quadro Hoje: contas vencidas (de qualquer mês) e vencimentos dos próximos 7 dias, com saldo.
+  const comSaldo = automaticos.contas.filter((c) => restanteConta(c) > 0);
+  const vencidas = tipos.has("vencimento") ? eventosAutomaticos({ ...automaticos, pagamentos: [], clientes: [], metas: [], contas: comSaldo, de: "0000-01-01", ate: somarDias(hoje, -1), hoje, moeda: formatarMoeda }) : [];
+  const proximosVenc = tipos.has("vencimento") ? eventosAutomaticos({ ...automaticos, pagamentos: [], clientes: [], metas: [], contas: comSaldo, de: somarDias(hoje, 1), ate: somarDias(hoje, 7), hoje, moeda: formatarMoeda }) : [];
   const autoPorDia = new Map<string, EventoAutomatico[]>();
   for (const e of autos) autoPorDia.set(e.dia, [...(autoPorDia.get(e.dia) ?? []), e]);
   const doDia = (dia: string) => ({ tarefas: porDia.get(dia) ?? [], autos: autoPorDia.get(dia) ?? [] });
@@ -273,33 +298,34 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
 
   const chipAuto = (e: EventoAutomatico, quebrar = false) => {
     const Icone = ICONE_AUTO[e.tipo];
-    const cor = e.tom === "erro" ? "text-status-prejuizo" : e.tom === "alerta" ? "text-status-abaixo" : "text-texto-suave";
     return (
-      <Link
+      <button
+        type="button"
         key={e.id}
-        href={e.href}
-        onClick={(ev) => ev.stopPropagation()}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          setEvento(e);
+        }}
         title={[e.titulo, e.detalhe].filter(Boolean).join(" · ")}
-        className={`flex gap-1 rounded-md border border-dashed border-linha px-1.5 hover:bg-creme ${quebrar ? "items-start py-1 text-xs" : "items-center truncate py-0.5 text-[0.7rem]"}`}
+        className={`flex w-full gap-1 rounded-md border border-dashed px-1.5 text-left hover:bg-creme ${BORDA_TOM[e.tom]} ${quebrar ? "items-start py-1 text-xs" : "items-center truncate py-0.5 text-[0.7rem]"}`}
       >
-        <Icone size={11} className={`mt-0.5 shrink-0 ${cor}`} aria-hidden />
+        <Icone size={11} className={`mt-0.5 shrink-0 ${corEvento(e)}`} aria-hidden />
         <span className={quebrar ? "" : "truncate"}>{e.titulo}</span>
-      </Link>
+      </button>
     );
   };
 
-  const itemAuto = (e: EventoAutomatico) => {
+  const itemAuto = (e: EventoAutomatico, comDia = false) => {
     const Icone = ICONE_AUTO[e.tipo];
-    const cor = e.tom === "erro" ? "text-status-prejuizo" : e.tom === "alerta" ? "text-status-abaixo" : "text-texto-suave";
     return (
       <li key={e.id}>
-        <Link href={e.href} className="flex items-center gap-3 px-4 py-2.5 hover:bg-calculado">
-          <Icone size={15} className={`shrink-0 ${cor}`} aria-hidden />
+        <button type="button" onClick={() => setEvento(e)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-calculado">
+          <Icone size={15} className={`shrink-0 ${corEvento(e)}`} aria-hidden />
           <span className="min-w-0 flex-1 text-sm">
             <span className="font-medium">{e.titulo}</span>
-            <span className="block truncate text-xs text-texto-suave">{[e.detalhe, "automático"].filter(Boolean).join(" · ")}</span>
+            <span className="block truncate text-xs text-texto-suave">{[comDia ? diaCurto(e.dia) : null, e.detalhe].filter(Boolean).join(" · ")}</span>
           </span>
-        </Link>
+        </button>
       </li>
     );
   };
@@ -354,9 +380,21 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
           <p className="px-4 py-3 text-sm text-texto-suave">Nada para hoje.</p>
         ) : (
           <ul className="divide-y divide-linha">
-            {hojeAutos.map(itemAuto)}
+            {hojeAutos.map((e) => itemAuto(e))}
             {hojeTarefas.map(itemLista)}
           </ul>
+        )}
+        {vencidas.length > 0 && (
+          <>
+            <p className="border-t border-linha bg-status-prejuizo/10 px-4 py-1.5 text-xs font-semibold text-status-prejuizo">Contas vencidas ({vencidas.length})</p>
+            <ul className="divide-y divide-linha">{vencidas.slice(0, 5).map((e) => itemAuto(e, true))}</ul>
+          </>
+        )}
+        {proximosVenc.length > 0 && (
+          <>
+            <p className="border-t border-linha bg-status-abaixo/10 px-4 py-1.5 text-xs font-semibold text-status-abaixo">Vencem nos próximos 7 dias</p>
+            <ul className="divide-y divide-linha">{proximosVenc.slice(0, 5).map((e) => itemAuto(e, true))}</ul>
+          </>
         )}
       </Cartao>
 
@@ -402,9 +440,6 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
             <label className="flex items-center gap-1.5 text-xs text-texto-suave">
               <input type="checkbox" className="size-4 accent-[var(--marrom)]" checked={soAbertas} onChange={(e) => setSoAbertas(e.target.checked)} /> Esconder feitas
             </label>
-            <label className="flex items-center gap-1.5 text-xs text-texto-suave">
-              <input type="checkbox" className="size-4 accent-[var(--marrom)]" checked={verAutomaticos} onChange={(e) => setVerAutomaticos(e.target.checked)} /> Contas e aniversários
-            </label>
             <div className="flex rounded-lg border border-linha p-0.5" role="group" aria-label="Vista">
               {(
                 [
@@ -419,6 +454,20 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 border-b border-linha px-4 py-2.5" role="group" aria-label="Tipos de evento">
+          {TIPOS.map(({ tipo, rotulo, icone: Icone, cor: c }) => (
+            <button
+              key={tipo}
+              type="button"
+              aria-pressed={tipos.has(tipo)}
+              onClick={() => alternarTipo(tipo)}
+              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${tipos.has(tipo) ? "border-caramelo bg-creme" : "border-linha text-texto-suave opacity-60"}`}
+            >
+              <Icone size={13} className={c} aria-hidden /> {rotulo}
+            </button>
+          ))}
         </div>
 
         {vista === "mes" && (
@@ -503,7 +552,7 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
                   <section key={dia}>
                     <h3 className={`bg-creme/50 px-4 py-1.5 text-xs font-semibold ${dia === hoje ? "text-marrom" : "text-texto-suave"}`}>{dia === hoje ? `Hoje · ${diaCurto(dia)}` : diaCurto(dia)}</h3>
                     <ul className="divide-y divide-linha">
-                      {d.autos.map(itemAuto)}
+                      {d.autos.map((e) => itemAuto(e))}
                       {d.tarefas.map(itemLista)}
                     </ul>
                   </section>
@@ -525,7 +574,7 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
             <p className="p-4 text-sm text-texto-suave">Nada neste dia.</p>
           ) : (
             <ul className="divide-y divide-linha">
-              {doDiaSelecionado.autos.map(itemAuto)}
+              {doDiaSelecionado.autos.map((e) => itemAuto(e))}
               {doDiaSelecionado.tarefas.map(itemLista)}
             </ul>
           )}
@@ -534,6 +583,26 @@ export function PainelTarefas({ tarefas, categorias, automaticos }: { tarefas: T
 
       <Dialogo aberto={dialogo.aberto} aoFechar={() => setDialogo((d) => ({ ...d, aberto: false }))} titulo={dialogo.tarefa ? "Editar tarefa" : "Nova tarefa"} largura="sm:max-w-2xl">
         {dialogo.aberto && <FormTarefa key={dialogo.tarefa?.id ?? `nova-${dialogo.dia}`} tarefa={dialogo.tarefa} dia={dialogo.dia} categorias={categorias} aoTerminar={fechar} />}
+      </Dialogo>
+      <Dialogo aberto={evento !== null} aoFechar={() => setEvento(null)} titulo={evento?.titulo ?? ""} descricao={evento ? diaCurto(evento.dia) : undefined}>
+        {evento && (
+          <div className="space-y-4 text-sm">
+            {evento.detalhe && <p className={`font-semibold ${corEvento(evento)}`}>{evento.detalhe}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              {evento.acoes.map((a, i) =>
+                a.externo ? (
+                  <a key={a.href} href={a.href} target="_blank" rel="noopener noreferrer" className={classesBotao(i === evento.acoes.length - 1 ? "primario" : "secundario")}>
+                    <ExternalLink size={14} aria-hidden /> {a.rotulo}
+                  </a>
+                ) : (
+                  <Link key={a.href} href={a.href} className={classesBotao(i === evento.acoes.length - 1 ? "primario" : "secundario")}>
+                    {a.rotulo}
+                  </Link>
+                ),
+              )}
+            </div>
+          </div>
+        )}
       </Dialogo>
       <Dialogo aberto={gerirCategorias} aoFechar={() => setGerirCategorias(false)} titulo="Categorias de tarefas" descricao="A cor de cada categoria aparece no calendário.">
         <ListaCategorias tipo="tarefa" titulo="Tarefas" categorias={categorias} />

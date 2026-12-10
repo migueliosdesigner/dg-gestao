@@ -2,6 +2,22 @@
 
 Registre aqui só o que está **pronto e testado**. Formato: data · fase · o que foi entregue · como foi verificado · pendências.
 
+## 2026-12-08 · Despesas: pagamentos, situação automática e agenda integrada
+**Entregue**
+- Migration `20261208000012_pagamentos_contas.sql` (só acrescenta; pode rodar duas vezes): tabela `contas_pagamentos` (pagamento ou estorno, data efetiva, forma, valor, observação), protegida como o histórico de vendas (só as funções gravam) e auditada; `registrar_pagamento_conta` (idempotente por chave, recusa valor acima do que falta e data no futuro em São Paulo) e `estornar_pagamento_conta` (com motivo; o original fica no histórico). `pago_centavos`/`pago_em` da conta derivados por gatilho (não dá para marcar à mão). Contas já marcadas como pagas viram um pagamento com a data marcada.
+- Despesas: situação automática (Pago, Parcialmente pago, A vencer, Vence hoje, Vencido) pelo dia de São Paulo; "Pagar" com valor, data, forma e observação (parcial mantém o saldo e o vencimento); histórico com "Estornar"; filtros por situação, categoria e período (Mês, Vencidas, Próximos 30 dias); ordem: vencidas, depois vencimentos próximos, quitadas no fim. "Lançar despesas do mês" continua idempotente (índice único despesa+competência, `on conflict do nothing`), agora com teste de clique simultâneo. Conta com pagamento não pode ser excluída (estornar antes).
+- Card "Contas do mês": Total, Já pago (verde), Falta pagar (amarelo, com quanto vence em até 3 dias) e Atrasadas (vermelho) em números grandes; valor de cada conta em destaque com a cor da urgência (saldo restante nas parciais).
+- Agenda: eventos derivados com IDs estáveis (`venc:`, `pag:`, `aniv:<cliente>:<ano>`, `meta:`), sem tabela de eventos; vencimento original separado da data efetiva do pagamento; estornado some sozinho. Filtros por tipo (Tarefas, Vencimentos, Pagamentos, Aniversários, Metas) com ícone e cor. Tocar num evento abre: conta (Ver conta / Registrar pagamento, que abre o pagamento na tela de Despesas) ou aniversário (Ver perfil / WhatsApp com mensagem). Quadro Hoje com aniversariantes e contas do dia, contas vencidas de qualquer mês e vencimentos dos próximos 7 dias.
+- Consistência: DRE (linha de caixa) soma pela data efetiva dos pagamentos, com estornos descontados; competência continua pelas despesas. Início (alertas e Próximos dias) e o gráfico contas a pagar × receber usam o saldo restante (parcial não conta duas vezes). Consultas da agenda pedem só nome, aniversário e telefone da cliente; RLS da dona em tudo.
+
+**Como foi verificado**
+- `npm test`: 396 testes (48 arquivos). Novos: `supabase/testes/contas-pagamentos.test.ts` (parcial e integral, chave repetida, valor zero/futuro/forma inválida, estorno sem apagar e ajuste, situação não gravável, histórico imutável pela API, valor abaixo do pago, RLS de outra usuária e anônimo, lançamento do mês simultâneo, backfill e migration rodada duas vezes) e testes puros de situação (hoje/futuro/passado no fuso de SP, virada de mês e ano), totais, filtros, caixa, eventos (IDs estáveis, pagamento × vencimento, 29/02 em anos bissextos e não).
+- Lint, typecheck e `next build` sem erros. No navegador, página temporária com dados fictícios (apagada): card e lista em 375 px (escuro) e 1280 px (claro), diálogo de pagamento, quadro Hoje e diálogo de aniversário com WhatsApp.
+
+**Pendente**
+- Aplicar a 0012 no Supabase junto com a publicação do código (com o código antigo e a 0012 aplicada, o botão "Paguei" antigo deixa de ter efeito).
+- Não testado com dados reais nem em aparelho real.
+
 ## 2026-12-06 · Auditoria de segurança, integridade e gráficos do Início
 **Entregue**
 - Migration `20261206000011_seguranca_historico.sql`: gatilho `proteger_historico` em pedidos, itens, pagamentos, devoluções e movimentos de estoque (só as funções do sistema gravam; API direta não apaga nem altera venda antiga); `hash_requisicao` em pedidos e devoluções (mesma chave com dados diferentes é recusada); `preco_tabela_snapshot_centavos` nos itens; funções antigas de venda sem chave e funções de gatilho sem permissão de execução; auditoria de configurações, metas, variantes e pagamentos; índices novos; `conferir_integridade()`.

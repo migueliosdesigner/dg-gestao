@@ -60,6 +60,7 @@ produtos 1─N historico_precos N─1 eventos_recalculo
   - `pedido_pagamentos` (pedido, forma ou vale, valor, parcelas, taxa e nome da forma no momento). A migration criou a linha equivalente para os pedidos antigos.
   - `devolucoes` (pedido, tipo troca/devolução, destino reembolso/vale, forma do reembolso, valor, motivo, chave) e `devolucao_itens` (item do pedido, quantidade, voltou ao estoque, valor).
   - `despesas.dia_vencimento` e `contas_pagar` (despesa de origem ou avulsa, competência = dia 1 do mês, vencimento, `pago_em`).
+  - 0012: `contas_pagamentos` (pagamento ou estorno, data efetiva, forma, valor, observação, chave idempotente; só gravado por `registrar_pagamento_conta`/`estornar_pagamento_conta`). `contas_pagar.pago_centavos` e `pago_em` passam a ser derivados por gatilho (pagamentos − estornos; `pago_em` = último pagamento quando quita). Situação calculada na tela (fuso de São Paulo).
   - `fechamentos_caixa` (um por dia: troco inicial, retiradas, esperado, contado, diferença calculada, resumo por forma).
   - Funções: `registrar_venda_completa` (várias formas e vale, idempotente, taxa ponderada), `registrar_devolucao` (idempotente, valida o que ainda pode voltar, movimento `devolucao` para peças boas), `saldo_vale`, `gerar_contas_do_mes` (sem duplicar), e `cancelar_pedido` passa a recusar pedido com devolução.
 

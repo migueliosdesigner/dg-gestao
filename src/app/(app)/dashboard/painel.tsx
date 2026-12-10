@@ -60,7 +60,8 @@ const ACOES_RAPIDAS = [
 
 const ICONE_AGENDA = {
   tarefa: CalendarClock,
-  conta: Receipt,
+  vencimento: Receipt,
+  pagamento: Receipt,
   aniversario: Cake,
   meta: Target,
 } as const;

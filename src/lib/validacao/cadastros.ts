@@ -163,6 +163,16 @@ export const esquemaPrecoRapido = z.object({
 });
 
 /** Conta a pagar avulsa ou ajuste de uma conta gerada (ex.: a conta de luz veio diferente). */
+/** Pagamento de conta (migration 0012). A data no futuro e o valor acima do que falta são conferidos também no banco. */
+export const esquemaPagamentoConta = z.object({
+  chave: z.uuid("Abra o pagamento de novo."),
+  conta_id: z.uuid("Conta inválida."),
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Escolha a data do pagamento."),
+  valor_centavos: zMoeda({ obrigatorio: true, rotulo: "o valor pago", permitirZero: false }),
+  forma: z.enum(["pix", "boleto", "dinheiro", "debito", "credito", "transferencia", "outro"], "Escolha a forma de pagamento."),
+  observacao: zTextoOpcional(300),
+});
+
 export const esquemaConta = z.object({
   id: zIdOpcional,
   descricao: zTextoObrigatorio("a descrição", 120),

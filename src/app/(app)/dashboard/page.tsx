@@ -9,6 +9,7 @@ import { carregarExtrasGraficos } from "@/lib/dados/graficos";
 import { montarGraficos } from "@/lib/relatorios/graficos";
 import { inicioDosDadosDoPainel, montarPainel } from "@/lib/relatorios/painel";
 import { obterSessao } from "@/lib/supabase/sessao";
+import { restanteConta } from "@/lib/despesas/contas";
 import { agendaProxima, type ItemAgenda } from "@/lib/tarefas/automaticos";
 import { PainelDashboard } from "./painel";
 
@@ -69,7 +70,8 @@ export default async function PaginaDashboard({ searchParams }: { searchParams: 
     const meta = dados.metas.find((m) => m.mes === mes) ?? null;
     const agenda = agendaProxima({ hoje: dados.hoje, dias: DIAS_AGENDA, tarefas: extras.tarefas, contas: inicio.contas, clientes: extras.clientes, metas: dados.metas, moeda: formatarMoeda });
     const em3 = somarDias(dados.hoje, 3);
-    const soma = (l: { valor_centavos: number }[]) => ({ quantidade: l.length, centavos: l.reduce((t, c) => t + c.valor_centavos, 0) });
+    // Só o saldo que falta (parcial não conta o já pago de novo).
+    const soma = (l: { valor_centavos: number; pago_centavos: number }[]) => ({ quantidade: l.length, centavos: l.reduce((t, c) => t + restanteConta(c), 0) });
     props = {
       painel,
       graficos,

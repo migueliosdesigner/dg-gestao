@@ -201,6 +201,66 @@ export type Database = {
         }
         Relationships: []
       }
+      contas_pagamentos: {
+        Row: {
+          id: string
+          owner_id: string
+          conta_id: string
+          tipo: string
+          estorno_de: string | null
+          data: string
+          valor_centavos: number
+          forma: string | null
+          observacao: string | null
+          chave: string | null
+          hash_requisicao: string | null
+          criado_em: string
+        }
+        Insert: {
+          id?: string
+          owner_id?: string
+          conta_id: string
+          tipo?: string
+          estorno_de?: string | null
+          data: string
+          valor_centavos: number
+          forma?: string | null
+          observacao?: string | null
+          chave?: string | null
+          hash_requisicao?: string | null
+          criado_em?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          conta_id?: string
+          tipo?: string
+          estorno_de?: string | null
+          data?: string
+          valor_centavos?: number
+          forma?: string | null
+          observacao?: string | null
+          chave?: string | null
+          hash_requisicao?: string | null
+          criado_em?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contas_pagamentos_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contas_pagamentos_estorno_de_fkey"
+            columns: ["estorno_de"]
+            isOneToOne: false
+            referencedRelation: "contas_pagamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contas_pagar: {
         Row: {
           id: string
@@ -215,6 +275,7 @@ export type Database = {
           observacoes: string | null
           criado_em: string
           atualizado_em: string
+          pago_centavos: number
         }
         Insert: {
           id?: string
@@ -229,6 +290,7 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           atualizado_em?: string
+          pago_centavos?: number
         }
         Update: {
           id?: string
@@ -243,6 +305,7 @@ export type Database = {
           observacoes?: string | null
           criado_em?: string
           atualizado_em?: string
+          pago_centavos?: number
         }
         Relationships: [
           {
@@ -1178,6 +1241,13 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      estornar_pagamento_conta: {
+        Args: {
+          p_pagamento_id: string
+          p_motivo: string
+        }
+        Returns: string
+      }
       gerar_contas_do_mes: {
         Args: {
           p_mes: string
@@ -1210,6 +1280,17 @@ export type Database = {
           p_atualizar_custo?: boolean
         }
         Returns: number
+      }
+      registrar_pagamento_conta: {
+        Args: {
+          p_chave: string
+          p_conta_id: string
+          p_data: string
+          p_valor_centavos: number
+          p_forma: string
+          p_observacao?: string
+        }
+        Returns: string
       }
       registrar_venda: {
         Args: {

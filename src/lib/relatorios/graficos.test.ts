@@ -40,9 +40,9 @@ const entrada: EntradaGraficos = {
     { dia: "2026-11-10", forma: "PIX", valorCentavos: 10000, parcelas: 1, vale: false },
   ],
   contas: [
-    { vencimento: "2026-12-05", valorCentavos: 150000, pagoEm: "2026-12-05" },
-    { vencimento: "2026-12-20", valorCentavos: 30000, pagoEm: null },
-    { vencimento: "2027-01-05", valorCentavos: 150000, pagoEm: null },
+    { vencimento: "2026-12-05", valorCentavos: 150000, pagoEm: "2026-12-05", pagoCentavos: 150000 },
+    { vencimento: "2026-12-20", valorCentavos: 30000, pagoEm: null, pagoCentavos: 10000 },
+    { vencimento: "2027-01-05", valorCentavos: 150000, pagoEm: null, pagoCentavos: 0 },
   ],
   clientesComCompraAntes: new Set(["ana"]),
 };
@@ -101,7 +101,7 @@ describe("gráficos do dashboard", () => {
 
   it("contas a pagar × receber: parcelas do cartão caem nos meses seguintes e somam a venda", () => {
     expect(g.contas.map((c) => c.mes)).toEqual(["2026-12", "2027-01", "2027-02", "2027-03"]);
-    expect(g.contas[0]).toMatchObject({ pagar: 180000, pago: 150000, receberEstimado: 0 });
+    expect(g.contas[0]).toMatchObject({ pagar: 180000, pago: 160000, receberEstimado: 0 });
     // 400,00 em 3x: 133,33 + 133,33 + 133,34
     expect(g.contas.slice(1).map((c) => c.receberEstimado)).toEqual([13333, 13333, 13334]);
     expect(g.contas[1]!.pagar).toBe(150000);

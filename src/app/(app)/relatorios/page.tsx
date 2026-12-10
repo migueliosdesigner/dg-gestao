@@ -73,11 +73,17 @@ export default async function PaginaRelatorios({ searchParams }: { searchParams:
   try {
     const [d, contas] = await Promise.all([
       carregarAnalise(supabase, { desde }),
-      // Caixa (DRE): contas pagas por mês. Sem a migration 0010, a linha não aparece.
-      f.aba === "dre" ? supabase.from("contas_pagar").select("valor_centavos, pago_em").gte("pago_em", desde) : null,
+      // Caixa (DRE): saídas pela data efetiva de cada pagamento (migration 0012), estornos descontados.
+      f.aba === "dre" ? supabase.from("contas_pagamentos").select("data, valor_centavos, tipo").gte("data", desde).limit(5000) : null,
     ]);
     dados = d;
-    if (contas && !contas.error) pagoNoMes = pagoPorMes(contas.data.map((c) => ({ valor_centavos: Number(c.valor_centavos), pago_em: c.pago_em })));
+    if (contas && !contas.error) {
+      pagoNoMes = pagoPorMes(contas.data.map((p) => ({ data: p.data, valor_centavos: Number(p.valor_centavos), tipo: p.tipo as "pagamento" | "estorno" })));
+    } else if (contas) {
+      // Banco sem a 0012: conta paga inteira no dia marcado (como antes). Sem a 0010, a linha não aparece.
+      const antigas = await supabase.from("contas_pagar").select("valor_centavos, pago_em").gte("pago_em", desde);
+      if (!antigas.error) pagoNoMes = pagoPorMes(antigas.data.map((c) => ({ data: c.pago_em!, valor_centavos: Number(c.valor_centavos), tipo: "pagamento" as const })));
+    }
   } catch (e) {
     return (
       <>
